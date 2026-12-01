@@ -1,0 +1,254 @@
+# Evolução do sistema
+
+Registo vivo do projeto. Serve para sabermos, a qualquer momento, **o que existe, o que foi decidido, o que falta e o que mudou**. Atualizar sempre que algo for decidido, construído ou alterado.
+
+**Como usar**
+- Mudou algo no código ou no banco? Acrescente uma entrada em [Registo de alterações](#registo-de-alterações) (a mais recente em cima).
+- Decidiu algo? Passe-o para [Decisões](#decisões) e tire-o de [Pendências](#pendências).
+- Concluiu um passo? Marque `[x]` no [Roteiro](#roteiro).
+- Mexeu no banco? Guarde o SQL em `supabase/` e anote o nome do ficheiro na entrada.
+
+Última atualização: 2026-12-01
+
+---
+
+## O produto
+
+SaaS de cardápio digital para restaurantes, bares e lanchonetes. O Ricardo fornece o software e cobra só a **mensalidade** ao lojista. Os pedidos e o dinheiro deles são entre a loja e os clientes dela: não há comissão nem pagamento de pedidos dentro do sistema.
+
+Stack: Next.js 14, TypeScript, Supabase (banco, login, tempo real). Repositório: https://github.com/ricardosantosmaywan-cell/cardapio-inteligente
+
+### Planos
+
+| Plano | Nome | O que o lojista recebe |
+|---|---|---|
+| 1 | Delivery para WhatsApp | Cardápio público com sacola; o pedido é enviado formatado para o WhatsApp da loja. O pedido não fica no sistema. |
+| 2 | Delivery completo | Tudo do Plano 1, mais pedidos gravados, quadro com som, acompanhamento do cliente, tela do entregador com código de confirmação, zonas e taxas, painel de vendas. |
+| 3 | Pedido à mesa | O que já existe: QR por mesa, aprovação, garçom, conta. |
+
+Cada loja tem uma lista de **módulos** (`whatsapp`, `delivery`, `mesa`). O plano pago define a lista e o servidor recusa o que não estiver nela. Combinações (como um combo 2+3) são só configuração.
+
+### Endereço da loja
+
+Hoje: `/l/<slug>`. O slug tem 3 a 40 caracteres (minúsculas, números e hífen) e não muda depois de criado. Proposta: endereço curto sem `/l/` (`dominio/nome-da-loja`), bloqueando nomes reservados (`admin`, `api`, `planos`, `cadastro`, `login`…).
+
+---
+
+## Estado atual do código
+
+Verificado em 2026-12-01, a partir do repositório clonado.
+
+**Existe e funciona (pedido à mesa)**
+- Várias lojas, cada uma em `/l/<slug>`. O `/admin` cria, suspende e reativa lojas, e define o limite de mesas.
+- Cliente à mesa: lê o QR, informa o nome, espera aprovação, vê o cardápio, pede, chama o garçom e pede a conta.
+- Garçom: mesas, aprovação de convidados, pedidos novos com aviso sonoro, entrega item a item, esgotados, fechar mesa.
+- Dono: produtos, categorias, ofertas por dia e horário, mesas e QR, equipa (garçons), relatório simples.
+- Login real (Supabase Auth) com papéis `dono`, `garcom` e `super_admins`.
+- Segurança: o cliente à mesa nunca lê nem escreve o estado da loja; age por funções no servidor que validam o QR e uma chave secreta e calculam os preços. O garçom não altera cardápio, preços nem o número de mesas.
+- Modo local (sem Supabase): funciona com localStorage e a loja `demo`.
+
+**Não existe ainda**
+- Delivery (sacola pública, endereço, taxa, quadro de pedidos, acompanhamento, entregador).
+- Plano por loja, módulos, cadastro próprio, ficha, pagamento da mensalidade.
+- Opções e adicionais por produto, alergénios, perfil da loja (logo, horários, WhatsApp), cupões.
+- Texto de privacidade (hoje é um espaço reservado).
+
+**Limites conhecidos**
+- Todo o estado da loja (mesas, sessões, clientes, pedidos, cardápio) fica numa única linha JSON (`app_state`), regravada inteira a cada ação e que só cresce.
+- As fotos ficam dentro desse JSON (data URL) e viajam também no cardápio público, relido a cada 8 s pelos clientes.
+- O relatório mostra só pedidos por dia, mesas e mais pedidos, sem filtro de datas nem faturamento do período, e é calculado no navegador.
+- Testes automáticos só cobrem o essencial da mesa, do dono e das permissões em modo local (`npm run test:e2e`). Nada testa ainda o caminho com Supabase real.
+
+**Estrutura útil**
+- `src/lib/store.ts`: estado da loja, Supabase e modo local.
+- `src/lib/mesa.ts`: ações do cliente à mesa por funções no servidor.
+- `supabase/schema-multiloja.sql`: esquema completo (lojas, membros, `app_state`, `cardapio_publico`, funções do cliente).
+- `src/app/api/admin/lojas/`: criação e gestão de lojas (usa a chave de serviço, só no servidor).
+- `src/app/l/[slug]/dono/layout.tsx`: menu do dono.
+
+---
+
+## Decisões
+
+| Data | Decisão | Porquê |
+|---|---|---|
+| 2026-12-01 | Três planos: 1 Delivery WhatsApp, 2 Delivery completo, 3 Mesa | Escada de preços: entrada barata, intermediário e completo |
+| 2026-12-01 | Controlo por módulos por loja, conferido no servidor | Permite qualquer combinação sem reescrever |
+| 2026-12-01 | O Ricardo cobra só a mensalidade. Sem Pix ou pagamento online de pedidos e sem comissão | O pedido é entre a loja e o cliente dela; o Ricardo só fornece o software |
+| 2026-12-01 | Pedidos do delivery em tabelas próprias, não no JSON da loja | O JSON não escala com o volume de um delivery |
+| 2026-12-01 | Cardápio do delivery inspirado em https://pedido.appfood.pt | Fluxo simples já validado |
+| 2026-12-01 | Stripe como meio de pagamento da mensalidade (a confirmar métodos locais) | Assinaturas, portal do cliente e avisos automáticos prontos |
+| 2026-12-01 | Faixa de entrada do Plano 3: **5 mesas e 2 garçons** | Mesas são o limite principal de custo; 2 garçons cobre turnos e picos e custa quase nada (é só uma conta de login) |
+| 2026-12-01 | O dono assina e entra sozinho: criação automática da loja depois do pagamento (Fase 5). O `/admin` manual serve só para testes e lojas piloto | A pergunta de aprovação manual do Ricardo ficou em aberto, ver Pendências |
+
+## Pendências
+
+- Aprovação manual do Ricardo ao assinar, ou automático total? (recomendação: automático)
+- Faixas acima da entrada do Plano 3 (sugestão: 10 mesas e 4 garçons; 20 mesas e 8 garçons) e os preços.
+- Mercado inicial: Portugal, Brasil ou os dois? (A referência é portuguesa; o código está preparado para o Brasil e aceita euro por loja.)
+- País da empresa ou conta que recebe no Stripe, e se Pix ou MB Way funcionam em assinatura recorrente.
+- Fatura ou nota legal da mensalidade (ver com o contabilista).
+- O Plano 3 inclui delivery, ou existe um combo 2+3?
+- Endereço curto sem `/l/` ou manter `/l/`?
+- Período de teste grátis (sugestão: 7 a 14 dias, só no Plano 1) e mensal versus anual.
+- Domínio final.
+- Cadastro mínimo (nome, WhatsApp, horário) ou ficha completa de uma vez?
+
+---
+
+## Plano de ação (ordem de construção)
+
+A ordem em que vamos construir. Marcar `[x]` quando o passo estiver feito **e verificado**. Os números remetem ao [Roteiro](#roteiro).
+
+**Fase 0: antes de mexer no código**
+- [ ] 1. 0.1 Ambientes de teste e produção (Supabase e Vercel). Guia em [docs/AMBIENTES.md](docs/AMBIENTES.md)
+  - [x] 1a. Supabase de teste (`appfood-teste`): esquema aplicado, administrador e loja `maltafood` criados e verificados
+  - [ ] 1b. Vercel com pré-visualização por branch (precisa da conta e do repositório no GitHub)
+  - [ ] 1c. Supabase de produção (só quando houver a primeira loja real)
+- [x] 2. 0.2 Testes automáticos da mesa (6 testes a passar; CI no GitHub Actions por ativar ao enviar a branch)
+- [ ] 3. 0.3 Registo de erros: código pronto (3a, feito); falta ligar um serviço de erros (3b, precisa de conta)
+  - [x] 3a. Captura de erros e ecrã de erro amigável
+  - [ ] 3b. Ligar Sentry (ou outro) dentro de `src/lib/erros.ts`
+
+**Fase 1: fundações**
+- [ ] 4. 1.1 Plano e módulos por loja
+- [ ] 5. 1.8 Lista de lojas com datas da assinatura
+- [ ] 6. 1.2 Fotos no armazenamento de imagens
+- [ ] 7. 1.3 Perfil da loja
+- [ ] 8. 1.4 Produto com opções e alergénios
+- [ ] 9. 1.5 Preço com opções no servidor
+- [ ] 10. 1.6 Privacidade e termos (pode correr em paralelo)
+- [ ] 11. 1.7 Nova entrada da loja
+
+**Depois:** Fase 2, Plano 1 (WhatsApp), o primeiro produto vendável.
+
+**Precisa do Ricardo:** projeto Supabase de teste e conta Vercel (0.1); mercado inicial, Portugal ou Brasil (1.3); endereço curto ou com `/l/` (1.7).
+
+---
+
+## Roteiro
+
+Tamanhos relativos: P pequeno, M médio, G grande. Documento detalhado (com ficheiros a mexer e critério de pronto): https://claude.ai/artifact/1pYbasqvxRaAEtQ2M9SUBG
+
+### Fase 0 · Preparação
+- [ ] 0.1 Ambientes de teste e produção (Supabase e Vercel) (P): guia em `docs/AMBIENTES.md`, falta criar os projetos
+- [x] 0.2 Testes de fumaça da mesa com Playwright e CI (M)
+- [ ] 0.3 Registo de erros (P): captura e ecrã de erro feitos; falta ligar o serviço (Sentry)
+
+### Fase 1 · Fundações comuns
+- [ ] 1.1 Plano e módulos por loja, bloqueio no servidor (M). Inclui `limite_garcons` (entrada: 2) com verificação na API da Equipe, hoje inexistente; `limite_mesas` já existe (entrada: 5)
+- [ ] 1.2 Fotos no armazenamento de imagens (M)
+- [ ] 1.3 Perfil da loja: logo, capa, cor, horários, WhatsApp, taxas (M)
+- [ ] 1.4 Produto com opções, alergénios e destaque (G)
+- [ ] 1.5 Preço com opções calculado no servidor (M)
+- [ ] 1.6 Privacidade e termos (P)
+- [ ] 1.7 Nova entrada da loja (P)
+- [ ] 1.8 Lista de lojas no `/admin` com data da assinatura, dia do vencimento, próximo vencimento, valor e dias em atraso (preenchidos à mão até haver Stripe); filtros, destaque de quem vence em 7 dias; ficha da loja com notas e histórico (M)
+
+### Fase 2 · Plano 1 (WhatsApp)
+- [ ] 2.1 Cabeçalho e faixa de estado (P)
+- [ ] 2.2 Navegação do cardápio (M)
+- [ ] 2.3 Folha do produto (M)
+- [ ] 2.4 Sacola (P)
+- [ ] 2.5 Checkout (M)
+- [ ] 2.6 Envio pelo WhatsApp (P)
+- [ ] 2.7 Cupões (P)
+- [ ] 2.8 Estatísticas estimadas (M)
+- [ ] 2.9 Divulgar: link, QR e cartaz (P)
+- [ ] 2.10 Pré-visualização ao partilhar e PWA (P)
+- [ ] 2.11 Rodapé e canal de vendas (P)
+- [ ] 2.12 Menu do dono no Plano 1 (P)
+- [ ] **Marco A:** piloto do Plano 1 com 3 lojas
+
+### Fase 3 · Plano 2 (Delivery completo)
+- [ ] 3.1 Tabelas de pedidos (M)
+- [ ] 3.2 Criar pedido no servidor (M)
+- [ ] 3.3 Acompanhamento do cliente (M)
+- [ ] 3.4 Quadro de pedidos (G)
+- [ ] 3.5 Mensagens prontas ao cliente (P)
+- [ ] 3.6 Zonas e taxas (M)
+- [ ] 3.7 Tela do entregador com código (G)
+- [ ] 3.8 Equipa do Plano 2 (P)
+- [ ] 3.9 Painel de vendas (G)
+- [ ] 3.10 Clientes (M)
+- [ ] 3.11 Mais pedidos automático (P)
+- [ ] **Marco B:** piloto do Plano 2 com 2 lojas
+
+### Fase 4 · Plano 3 (Mesa)
+- [ ] 4.1 Pedidos da mesa fora do JSON (M)
+- [ ] 4.2 Fechar a mesa com pagamento e divisão (M)
+- [ ] 4.3 Opções no pedido à mesa (M)
+- [ ] 4.4 Relatório unificado (P)
+- [ ] 4.5 Tela de cozinha (M)
+- [ ] 4.6 Combo Delivery + Mesa (P)
+
+### Fase 5 · Cadastro e cobrança da mensalidade
+- [ ] 5.1 Página de planos (M)
+- [ ] 5.2 Cadastro e ficha (M)
+- [ ] 5.3 Pagamento e ativação automática (Stripe) (G)
+- [ ] 5.4 Estados da assinatura (M)
+- [ ] 5.5 Mudar de plano, faturas e portal (M)
+- [ ] 5.6 Primeiros passos guiados (P)
+- [ ] 5.7 `/admin` v2 (gestão e suporte): visão geral com MRR e "precisa de atenção"; datas vindas do Stripe (assinou em, vencimento, próximo, último pagamento, valor, ciclo, atraso); faturas e atalho ao Stripe; mudar plano, cortesia, suspender; nova senha, reenvio de acesso, erros da loja; "ver como o dono" com registo de acesso; origem do cadastro (G)
+- [ ] 5.8 E-mails automáticos (P)
+
+### Fase 6 · Lançamento
+- [ ] 6.1 Testes de ponta a ponta e de carga (M)
+- [ ] 6.2 Revisão de segurança (M)
+- [ ] 6.3 Domínio e marca (P)
+- [ ] 6.4 Preços e textos legais (P)
+- [ ] 6.5 Piloto pago e abertura do cadastro (P)
+
+---
+
+## Banco de dados
+
+**Hoje:** `lojas`, `membros`, `super_admins`, `app_state`, `cardapio_publico` (ver `supabase/schema-multiloja.sql`).
+
+**Planeado**
+
+| Tabela | Fase | Para quê |
+|---|---|---|
+| `lojas` (colunas novas) | 1 | plano, módulos, país, limite de garçons, estado da assinatura, fim do teste, origem |
+| `eventos_loja` | 2 | visitas e envios ao WhatsApp, para as estatísticas estimadas |
+| `cupoes` | 2 | códigos de desconto |
+| `zonas_entrega` | 3 | taxa, mínimo e tempo por zona |
+| `clientes` | 3 | clientes da loja, com consentimento |
+| `pedidos`, `pedido_itens`, `pedido_eventos` | 3 | pedidos com preço congelado e histórico de estados |
+| `fichas` | 5 | dados cadastrais do lojista e aceite dos termos |
+| `lojas` (datas manuais) | 1 | assinatura_inicio, assinatura_vence, assinatura_valor, preenchidos à mão no `/admin` até haver Stripe |
+| `lojas_notas`, `lojas_historico` | 1 | notas internas do Ricardo e registo de quem mudou plano, datas, e-mail ou suspensão |
+| `assinaturas`, `faturas` | 5 | espelho do que o Stripe informa: data da assinatura, dia e próximo vencimento, último pagamento, valor, ciclo, tentativas falhadas, cortesia |
+
+Regra: preço, plano e disponibilidade são sempre conferidos no servidor.
+
+---
+
+## Registo de alterações
+
+Formato: data, o que mudou, onde, e se houve SQL.
+
+### 2026-12-01 · Supabase de teste (0.1, parte feita)
+- Projeto `appfood-teste` criado na organização Pessoal (Free), região Frankfurt (`eu-central-1`), ref `kcftbzcycublfgfmrvjv`. O projeto que já existia nessa organização (`cardapio-tasca-do-largo`) não foi tocado.
+- `supabase/schema-multiloja.sql` aplicado por inteiro e verificado: 5 tabelas, todas com RLS, 7 políticas, 6 funções públicas e 3 gatilhos.
+- `.env.local` preenchido com a URL e as chaves do projeto de teste (ficheiro ignorado pelo Git, permissões só do dono). A chave `service_role` é secreta; se for exposta, gerar uma nova em Settings > API Keys.
+- Login do Ricardo criado por ele em Authentication > Users e tornado administrador (`super_admins` com 1 linha).
+- Verificado: o `/admin` mostra o login real do Supabase (não o simulado); a rota `/api/admin/lojas` recusa chamadas sem login (403); com a chave pública, `app_state` e `super_admins` devolvem lista vazia (dados privados protegidos); só `lojas` é legível, como previsto.
+- Loja de teste `maltafood` criada pelo Ricardo no `/admin` (euro, 4 mesas, 5 categorias iniciais, 1 dono com troca de senha obrigatória). Verificado no banco e pela API pública: o cardápio público é legível, `app_state` devolve vazio para anónimos e uma mesa com token inválido responde `qr_invalido`.
+- Falta do passo 0.1: Vercel (conta, variáveis de ambiente e pré-visualização por branch) e, mais tarde, o projeto de produção.
+
+### 2026-12-01 · Fase 0 (branch `fase-0-preparacao`, commitada localmente, ainda não enviada ao GitHub)
+- **0.2 Testes de fumaça.** Playwright instalado. `tests/mesa.spec.ts` (cliente entra, garçom aprova, cliente pede, garçom vê e entrega; QR inválido), `tests/dono.spec.ts` (dono cria produto e persiste; garçom não entra na área do dono; telas abrem) e `tests/erros.spec.ts`. Corre em modo local, com as variáveis do Supabase vazias de propósito. Verificado que o teste da mesa **falha** quando se estraga a aprovação de propósito. Comandos novos: `npm run test:e2e`, `npm run typecheck`. CI em `.github/workflows/ci.yml` (tipos, build, testes) por ativar no GitHub.
+- **0.3 Registo de erros (parte A).** `src/lib/erros.ts` (ponto único, regista loja e página), `src/app/error.tsx` e `global-error.tsx` (ecrã de erro amigável), `src/components/erros.tsx` (erros não tratados e promessas rejeitadas, ligado em `src/app/layout.tsx`). Falta ligar o serviço (Sentry).
+- **0.1 Ambientes.** Guia passo a passo em `docs/AMBIENTES.md`. Depende de o Ricardo criar os projetos Supabase e Vercel.
+- Branch criada: `fase-0-preparacao`. Build de produção e `tsc` sem erros.
+- Nota: erros do ecrã de erro (`error.tsx`) não têm teste automático; só a captura de erros não tratados está testada.
+
+### 2026-12-01
+- Repositório clonado em `Sistema/Appfood/cardapio-inteligente`, dependências instaladas, servidor local em `http://localhost:3000` (loja `demo` em `/l/demo`, administração em `/admin`).
+- Análise do projeto e definição dos três planos. Ver as decisões acima.
+- Estudado o cardápio de referência (pedido.appfood.pt): cabeçalho, faixa de estado, banner, categorias, folha do produto com opções, sacola e checkout.
+- Plano de execução publicado: https://claude.ai/artifact/1pYbasqvxRaAEtQ2M9SUBG. Análise inicial: https://claude.ai/artifact/2Lioyzq5roW9DdMHmnkvsc.
+- Criado este ficheiro.
+- Plano atualizado (versão 2): nova lista de lojas no `/admin` com data da assinatura, vencimento, valor e atraso (passo 1.8, manual até haver Stripe) e `/admin` v2 de gestão e suporte ampliado (passo 5.7). Decisão: o `/admin` hoje só sabe "ativa/suspensa"; não há inadimplentes nem datas até estes passos serem feitos.
+- Nenhum código do sistema foi alterado ainda.
