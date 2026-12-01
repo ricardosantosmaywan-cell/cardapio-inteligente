@@ -49,7 +49,7 @@ Verificado em 2026-12-01, a partir do repositório clonado.
 
 **Não existe ainda**
 - Delivery (sacola pública, endereço, taxa, quadro de pedidos, acompanhamento, entregador).
-- Plano por loja, módulos, cadastro próprio, ficha, pagamento da mensalidade.
+- Cadastro próprio, ficha e pagamento da mensalidade. (Plano por loja, módulos e limite de garçons já existem desde o passo 1.1; falta ligar os planos ao pagamento.)
 - Opções e adicionais por produto, alergénios, perfil da loja (logo, horários, WhatsApp), cupões.
 - Texto de privacidade (hoje é um espaço reservado).
 
@@ -111,7 +111,7 @@ A ordem em que vamos construir. Marcar `[x]` quando o passo estiver feito **e ve
   - [ ] 3b. Ligar Sentry (ou outro) dentro de `src/lib/erros.ts`
 
 **Fase 1: fundações**
-- [ ] 4. 1.1 Plano e módulos por loja
+- [x] 4. 1.1 Plano e módulos por loja (feito na branch `fase-1-1-planos`, em pull request)
 - [ ] 5. 1.8 Lista de lojas com datas da assinatura
 - [ ] 6. 1.2 Fotos no armazenamento de imagens
 - [ ] 7. 1.3 Perfil da loja
@@ -136,7 +136,7 @@ Tamanhos relativos: P pequeno, M médio, G grande. Documento detalhado (com fich
 - [ ] 0.3 Registo de erros (P): captura e ecrã de erro feitos; falta ligar o serviço (Sentry)
 
 ### Fase 1 · Fundações comuns
-- [ ] 1.1 Plano e módulos por loja, bloqueio no servidor (M). Inclui `limite_garcons` (entrada: 2) com verificação na API da Equipe, hoje inexistente; `limite_mesas` já existe (entrada: 5)
+- [x] 1.1 Plano e módulos por loja, bloqueio no servidor (M). Feito, ver Registo de alterações. Inclui `limite_garcons` (entrada: 2) com verificação na API da Equipe, hoje inexistente; `limite_mesas` já existe (entrada: 5)
 - [ ] 1.2 Fotos no armazenamento de imagens (M)
 - [ ] 1.3 Perfil da loja: logo, capa, cor, horários, WhatsApp, taxas (M)
 - [ ] 1.4 Produto com opções, alergénios e destaque (G)
@@ -228,6 +228,23 @@ Regra: preço, plano e disponibilidade são sempre conferidos no servidor.
 
 Formato: data, o que mudou, onde, e se houve SQL.
 
+### 2026-12-01 · Passo 1.1: plano e módulos por loja (branch `fase-1-1-planos`, em pull request)
+**Banco** (`supabase/migracao-planos.sql`, aplicado no `appfood-teste`; correr depois de `schema-multiloja.sql`)
+- `lojas` ganha `plano` (`whatsapp`, `delivery`, `mesa`, `completo`), `modulos text[]`, `limite_garcons` (padrão 2) e `pais` (`PT`/`BR`, já preenchido pela moeda). Lojas existentes ficam com plano `mesa` e módulo `{mesa}`: nada muda para elas.
+- `app_private.tem_modulo(loja, modulo)`. As funções do cliente à mesa (`entrar_mesa`, `estado_mesa`, e `validar_convidado`, que serve `enviar_pedido`, `chamar_garcom`, `pedir_conta` e `decidir_convidado`) passam a devolver `modulo_indisponivel` se a loja não tem o módulo `mesa`.
+- Gatilho `app_state_limite_mesas`: também recusa criar mesas sem o módulo `mesa`. Novo gatilho `membros_limites`: recusa garçom sem o módulo `mesa` e acima de `limite_garcons`.
+- Verificado no banco com lojas temporárias (já apagadas): 10 casos, incluindo o 2.º garçom recusado com limite 1 e o dono permitido em loja sem Mesa.
+
+**Código**
+- `src/lib/planos.ts`: única definição de planos e módulos (usada pelo servidor e pelo ecrã). Plano 1 = `whatsapp`; Plano 2 = `whatsapp`+`delivery`; Plano 3 = `mesa` (entrada: 5 mesas, 2 garçons); Completo = os três.
+- `src/components/loja.tsx`: `useLoja()` passa a dar `modulos`, `plano`, `limiteGarcons` e `temModulo()`; novos `RequerModulo` e `ModuloIndisponivel`. `RoleGate` (`auth.tsx`) esconde do menu o que o plano não inclui e bloqueia as rotas por prefixo (`exigir`). A página do cliente à mesa mostra "Indisponível" sem o módulo. A entrada da loja esconde o cartão do garçom sem Mesa.
+- `/admin`: escolher o plano ao criar a loja, coluna Plano e Garçons, e janela "Plano e limites" para mudar o plano e os limites (mudar o plano nunca apaga dados). API `POST/PATCH /api/admin/lojas` aceita `plano` e `limiteGarcons`.
+- API da Equipe: recusa criar garçom sem o módulo `mesa` ou acima do limite, **antes** de criar a conta (o banco também recusa, como rede de segurança).
+- Lojas do modo local guardam o plano; a loja `demo` tem todos os módulos.
+- Testes: `tests/planos.spec.ts` (3 testes). Total de 9 a passar. O servidor de testes passou a usar a pasta `.next-test` (`NEXT_DIST_DIR`), porque partilhar `.next` com o `npm run dev` fazia os testes falharem.
+
+**Não verificado de ponta a ponta:** a rota da Equipe com um login real de dono (só o banco foi testado). O bloqueio com Supabase real foi visto no `/admin` (coluna Plano, mesas e garçons da Maltafood), não nas telas de garçom.
+
 ### 2026-12-01 · Supabase de teste (0.1, parte feita)
 - Projeto `appfood-teste` criado na organização Pessoal (Free), região Frankfurt (`eu-central-1`), ref `kcftbzcycublfgfmrvjv`. O projeto que já existia nessa organização (`cardapio-tasca-do-largo`) não foi tocado.
 - `supabase/schema-multiloja.sql` aplicado por inteiro e verificado: 5 tabelas, todas com RLS, 7 políticas, 6 funções públicas e 3 gatilhos.
@@ -237,7 +254,7 @@ Formato: data, o que mudou, onde, e se houve SQL.
 - Loja de teste `maltafood` criada pelo Ricardo no `/admin` (euro, 4 mesas, 5 categorias iniciais, 1 dono com troca de senha obrigatória). Verificado no banco e pela API pública: o cardápio público é legível, `app_state` devolve vazio para anónimos e uma mesa com token inválido responde `qr_invalido`.
 - Falta do passo 0.1: Vercel (conta, variáveis de ambiente e pré-visualização por branch) e, mais tarde, o projeto de produção.
 
-### 2026-12-01 · Fase 0 (branch `fase-0-preparacao`, commitada localmente, ainda não enviada ao GitHub)
+### 2026-12-01 · Fase 0 (branch `fase-0-preparacao`, integrada na main pelo pull request #10)
 - **0.2 Testes de fumaça.** Playwright instalado. `tests/mesa.spec.ts` (cliente entra, garçom aprova, cliente pede, garçom vê e entrega; QR inválido), `tests/dono.spec.ts` (dono cria produto e persiste; garçom não entra na área do dono; telas abrem) e `tests/erros.spec.ts`. Corre em modo local, com as variáveis do Supabase vazias de propósito. Verificado que o teste da mesa **falha** quando se estraga a aprovação de propósito. Comandos novos: `npm run test:e2e`, `npm run typecheck`. CI em `.github/workflows/ci.yml` (tipos, build, testes) por ativar no GitHub.
 - **0.3 Registo de erros (parte A).** `src/lib/erros.ts` (ponto único, regista loja e página), `src/app/error.tsx` e `global-error.tsx` (ecrã de erro amigável), `src/components/erros.tsx` (erros não tratados e promessas rejeitadas, ligado em `src/app/layout.tsx`). Falta ligar o serviço (Sentry).
 - **0.1 Ambientes.** Guia passo a passo em `docs/AMBIENTES.md`. Depende de o Ricardo criar os projetos Supabase e Vercel.

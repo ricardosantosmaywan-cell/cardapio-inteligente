@@ -11,10 +11,15 @@ export default function DonoLayout({ children }: { children: React.ReactNode }) 
           { href: "/dono", label: "Produtos" },
           { href: "/dono/categorias", label: "Categorias" },
           { href: "/dono/ofertas", label: "Ofertas do dia" },
-          { href: "/dono/mesas", label: "Mesas e QR" },
-          { href: "/dono/relatorio", label: "Relatório" },
-          { href: "/dono/equipe", label: "Equipe" },
-          { href: "/garcom", label: "Área do garçom ↗" },
+          { href: "/dono/mesas", label: "Mesas e QR", modulo: "mesa" },
+          { href: "/dono/relatorio", label: "Relatório", modulo: "mesa" },
+          { href: "/dono/equipe", label: "Equipe", modulo: "mesa" },
+          { href: "/garcom", label: "Área do garçom ↗", modulo: "mesa" },
+        ]}
+        exigir={[
+          { prefixo: "/dono/mesas", modulo: "mesa" },
+          { prefixo: "/dono/relatorio", modulo: "mesa" },
+          { prefixo: "/dono/equipe", modulo: "mesa" },
         ]}
       >
         {children}

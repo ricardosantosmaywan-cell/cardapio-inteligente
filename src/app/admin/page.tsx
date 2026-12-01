@@ -5,9 +5,15 @@ import { getSupabase, REMOTE } from "@/lib/supabase";
 import { Check, Copy, ExternalLink, KeyRound, LogOut, Pause, Pencil, Play, Plus, Store, UserRound } from "lucide-react";
 import { ClientOnly, Copiavel, EmptyState, ErrorState, Modal, Skeleton, useToast } from "@/components/ui";
 import { BotaoSenha } from "@/components/senha";
-import { createLocal, listLocal, setAtivoLocal, setLimiteLocal, usadasLocal } from "@/lib/local-lojas";
+import { createLocal, listLocal, setAtivoLocal, setPlanoLocal, usadasLocal } from "@/lib/local-lojas";
+import { isPlanoId, PLANO_IDS, PLANOS, temModuloEm, type PlanoId } from "@/lib/planos";
 
-type Loja = { slug: string; nome: string; moeda: "BRL" | "EUR"; ativo: boolean; criado_em: string; donos: string[]; limite_mesas: number; mesas_usadas: number };
+type Loja = {
+  slug: string; nome: string; moeda: "BRL" | "EUR"; ativo: boolean; criado_em: string; donos: string[];
+  limite_mesas: number; mesas_usadas: number;
+  plano: PlanoId; modulos: string[]; limite_garcons: number; garcons_usados: number;
+};
+type Mudanca = { plano?: PlanoId; limiteMesas?: number; limiteGarcons?: number };
 type Criada = { slug: string; nome: string; senhaTemporaria?: string; donoJaExistia?: boolean; email?: string };
 
 const slugify = (s: string) =>
@@ -26,7 +32,7 @@ async function api<T>(path: string, method: string, body?: unknown): Promise<T> 
   return j as T;
 }
 
-type Novo = { nome: string; slug: string; moeda: "BRL" | "EUR"; mesas: number; emailDono: string };
+type Novo = { nome: string; slug: string; moeda: "BRL" | "EUR"; mesas: number; emailDono: string; plano: PlanoId };
 
 /** Duas origens para a mesma tela: Supabase (real) ou localStorage (modo local). */
 type Backend = {
@@ -34,7 +40,8 @@ type Backend = {
   listar: () => Promise<Loja[]>;
   criar: (n: Novo) => Promise<{ slug: string; senhaTemporaria?: string; donoJaExistia?: boolean }>;
   alternar: (slug: string, ativo: boolean) => Promise<void>;
-  alterarLimite: (slug: string, n: number) => Promise<void>;
+  /** plano e limites da loja (mudar o plano troca os módulos; nada é apagado) */
+  alterarPlano: (slug: string, m: Mudanca) => Promise<void>;
   redefinir?: (slug: string) => Promise<string>;
 };
 
@@ -43,21 +50,23 @@ const remoteBackend: Backend = {
   listar: () => api<Loja[]>("/api/admin/lojas", "GET"),
   criar: (n) => api("/api/admin/lojas", "POST", n),
   alternar: async (slug, ativo) => void (await api(`/api/admin/lojas/${slug}`, "PATCH", { ativo })),
-  alterarLimite: async (slug, n) => void (await api(`/api/admin/lojas/${slug}`, "PATCH", { limiteMesas: n })),
+  alterarPlano: async (slug, m) => void (await api(`/api/admin/lojas/${slug}`, "PATCH", m)),
   redefinir: async (slug) => (await api<{ senhaTemporaria: string }>(`/api/admin/lojas/${slug}`, "PATCH", { resetSenha: true })).senhaTemporaria,
 };
 
 const localBackend: Backend = {
   local: true,
-  listar: async () => listLocal().map((l) => ({ ...l, donos: [], mesas_usadas: usadasLocal(l.slug) })),
+  listar: async () => listLocal().map((l) => ({ ...l, donos: [], mesas_usadas: usadasLocal(l.slug), garcons_usados: 0 })),
   criar: async (n) => {
     createLocal(n);
     return { slug: n.slug };
   },
   alternar: async (slug, ativo) => setAtivoLocal(slug, ativo),
-  alterarLimite: async (slug, n) => {
-    if (!Number.isFinite(n) || n < 1 || n > 500) throw new Error("O limite de mesas deve estar entre 1 e 500.");
-    if (slug !== "demo") setLimiteLocal(slug, n);
+  alterarPlano: async (slug, m) => {
+    if (m.plano !== undefined && !isPlanoId(m.plano)) throw new Error("Plano inválido.");
+    if (m.limiteMesas !== undefined && (!Number.isFinite(m.limiteMesas) || m.limiteMesas < 1 || m.limiteMesas > 500)) throw new Error("O limite de mesas deve estar entre 1 e 500.");
+    if (m.limiteGarcons !== undefined && (!Number.isFinite(m.limiteGarcons) || m.limiteGarcons < 0 || m.limiteGarcons > 200)) throw new Error("O limite de garçons deve estar entre 0 e 200.");
+    if (slug !== "demo") setPlanoLocal(slug, m);
   },
 };
 
@@ -97,19 +106,21 @@ function NovaLoja({ backend, onClose, onCriada }: { backend: Backend; onClose: (
   const [slug, setSlug] = useState("");
   const [slugManual, setSlugManual] = useState(false);
   const [moeda, setMoeda] = useState<"BRL" | "EUR">("BRL");
+  const [plano, setPlano] = useState<PlanoId>("mesa");
   const [mesas, setMesas] = useState("5");
   const [email, setEmail] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
   const slugErr = /já existe/i.test(err);
+  const comMesa = PLANOS[plano].modulos.includes("mesa");
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setErr("");
     try {
-      const r = await backend.criar({ nome, slug, moeda, mesas: Number(mesas), emailDono: email });
+      const r = await backend.criar({ nome, slug, moeda, mesas: Number(mesas), emailDono: email, plano });
       onCriada({ ...r, nome, email: email.trim() || undefined });
     } catch (e) {
       setErr((e as Error).message);
@@ -131,6 +142,13 @@ function NovaLoja({ backend, onClose, onCriada }: { backend: Backend; onClose: (
           {slugErr ? <span className="error-text">Este endereço já existe. Escolha outro.</span> : <span className="hint">Gerado a partir do nome. Você pode editar.</span>}
           <span className="hint">Prévia: <code>/l/{slug || "endereço"}</code></span>
         </div>
+        <div className="field">
+          <label htmlFor="lp">Plano</label>
+          <select id="lp" className="select" value={plano} onChange={(e) => { const p = e.target.value as PlanoId; setPlano(p); setMesas(String(PLANOS[p].limiteMesas)); }}>
+            {PLANO_IDS.map((id) => <option key={id} value={id}>{PLANOS[id].nome}</option>)}
+          </select>
+          <span className="hint">Define o que a loja pode usar. Pode mudar depois, sem apagar dados.</span>
+        </div>
         <div className="row" style={{ alignItems: "flex-start" }}>
           <div className="field grow">
             <label htmlFor="lm">Moeda</label>
@@ -139,11 +157,13 @@ function NovaLoja({ backend, onClose, onCriada }: { backend: Backend; onClose: (
               <option value="EUR">Euro (€)</option>
             </select>
           </div>
-          <div className="field grow">
-            <label htmlFor="lt">Mesas contratadas</label>
-            <input id="lt" className="input" type="number" min={1} max={60} value={mesas} onChange={(e) => setMesas(e.target.value)} required />
-            <span className="hint">De 1 a 60. É o limite de mesas da loja; você pode aumentar depois.</span>
-          </div>
+          {comMesa && (
+            <div className="field grow">
+              <label htmlFor="lt">Mesas contratadas</label>
+              <input id="lt" className="input" type="number" min={1} max={60} value={mesas} onChange={(e) => setMesas(e.target.value)} required />
+              <span className="hint">De 1 a 60. É o limite de mesas da loja; você pode aumentar depois. Garçons: {PLANOS[plano].limiteGarcons} neste plano.</span>
+            </div>
+          )}
         </div>
         {backend.local ? (
           <div className="alert info small">Modo local: o login do dono é simulado (qualquer e-mail e senha entram). Com o Supabase configurado, aqui criamos o acesso real do dono.</div>
@@ -163,36 +183,62 @@ function NovaLoja({ backend, onClose, onCriada }: { backend: Backend; onClose: (
   );
 }
 
-function LimiteMesas({ loja, onClose, onSalvar }: { loja: Loja; onClose: () => void; onSalvar: (n: number) => Promise<string | void> }) {
-  const [n, setN] = useState(String(loja.limite_mesas));
+function PlanoLimites({ loja, onClose, onSalvar }: { loja: Loja; onClose: () => void; onSalvar: (m: Mudanca) => Promise<string | void> }) {
+  const [plano, setPlano] = useState<PlanoId>(loja.plano);
+  const [mesas, setMesas] = useState(String(loja.limite_mesas));
+  const [garcons, setGarcons] = useState(String(loja.limite_garcons));
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const valor = Math.floor(Number(n));
-  const abaixo = Number.isFinite(valor) && valor < loja.mesas_usadas;
+  const comMesa = PLANOS[plano].modulos.includes("mesa");
+  const vMesas = Math.floor(Number(mesas));
+  const vGarcons = Math.floor(Number(garcons));
+  const abaixoMesas = comMesa && Number.isFinite(vMesas) && vMesas < loja.mesas_usadas;
+  const abaixoGarcons = comMesa && Number.isFinite(vGarcons) && vGarcons < loja.garcons_usados;
+  const perde = !comMesa && temModuloEm(loja.modulos, "mesa");
   return (
-    <Modal title="Limite de mesas" onClose={onClose}>
-      <p>Loja <b>{loja.nome}</b>. Em uso agora: <b>{loja.mesas_usadas}</b> {loja.mesas_usadas === 1 ? "mesa" : "mesas"}.</p>
+    <Modal title="Plano e limites" onClose={onClose}>
+      <p>Loja <b>{loja.nome}</b>.</p>
       <form
         className="stack"
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
           setErr("");
-          const r = await onSalvar(valor);
+          const m: Mudanca = {};
+          if (plano !== loja.plano) m.plano = plano;
+          if (comMesa && vMesas !== loja.limite_mesas) m.limiteMesas = vMesas;
+          if (comMesa && vGarcons !== loja.limite_garcons) m.limiteGarcons = vGarcons;
+          const r = Object.keys(m).length ? await onSalvar(m) : onClose();
           if (r) setErr(r);
           setBusy(false);
         }}
       >
         <div className="field">
-          <label htmlFor="lim">Mesas contratadas</label>
-          <input id="lim" className="input" type="number" min={1} max={500} value={n} onChange={(e) => setN(e.target.value)} required />
-          <span className="hint">O dono só consegue criar mesas até este limite. De 1 a 500.</span>
+          <label htmlFor="pl">Plano</label>
+          <select id="pl" className="select" value={plano} onChange={(e) => setPlano(e.target.value as PlanoId)}>
+            {PLANO_IDS.map((id) => <option key={id} value={id}>{PLANOS[id].nome}</option>)}
+          </select>
         </div>
-        {abaixo && <div className="alert warn small">A loja já usa mais mesas do que este limite. Nenhuma mesa é apagada, mas o dono não poderá criar novas até ficar abaixo dele.</div>}
+        {comMesa && (
+          <div className="row" style={{ alignItems: "flex-start" }}>
+            <div className="field grow">
+              <label htmlFor="lim">Mesas contratadas</label>
+              <input id="lim" className="input" type="number" min={1} max={500} value={mesas} onChange={(e) => setMesas(e.target.value)} required />
+              <span className="hint">Em uso: {loja.mesas_usadas}. De 1 a 500.</span>
+            </div>
+            <div className="field grow">
+              <label htmlFor="lgar">Garçons</label>
+              <input id="lgar" className="input" type="number" min={0} max={200} value={garcons} onChange={(e) => setGarcons(e.target.value)} required />
+              <span className="hint">Em uso: {loja.garcons_usados}. De 0 a 200.</span>
+            </div>
+          </div>
+        )}
+        {perde && <div className="alert warn small">Este plano não inclui a Mesa. As mesas, os garçons e os pedidos ficam guardados, mas deixam de funcionar até a loja voltar a um plano com Mesa.</div>}
+        {(abaixoMesas || abaixoGarcons) && <div className="alert warn small">A loja já usa mais do que este limite. Nada é apagado, mas o dono não poderá criar novos até ficar abaixo dele.</div>}
         {err && <div className="alert bad" role="alert">{err}</div>}
         <div className="row">
           <button type="button" className="btn grow" onClick={onClose}>Cancelar</button>
-          <button className="btn primary grow" disabled={busy || !Number.isFinite(valor)}>{busy ? "Salvando…" : "Salvar"}</button>
+          <button className="btn primary grow" disabled={busy || (comMesa && (!Number.isFinite(vMesas) || !Number.isFinite(vGarcons)))}>{busy ? "Salvando…" : "Salvar"}</button>
         </div>
       </form>
     </Modal>
@@ -269,7 +315,7 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
         ) : (
           <div className="card table-scroll">
             <table className="data">
-              <thead><tr><th>Loja</th><th>Endereço</th><th>Dono</th><th>Moeda</th><th>Mesas</th><th>Estado</th><th>Ações</th></tr></thead>
+              <thead><tr><th>Loja</th><th>Endereço</th><th>Dono</th><th>Moeda</th><th>Plano</th><th>Mesas</th><th>Garçons</th><th>Estado</th><th>Ações</th></tr></thead>
               <tbody>
                 {lojas.map((l) => (
                   <tr key={l.slug}>
@@ -277,16 +323,31 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
                     <td data-label="Endereço"><code>/l/{l.slug}</code></td>
                     <td className="small" data-label="Dono">{backend.local ? <span className="muted">simulado</span> : l.donos.length ? l.donos.join(", ") : <span className="muted">sem dono</span>}</td>
                     <td data-label="Moeda">{l.moeda === "BRL" ? "R$" : "€"}</td>
-                    <td data-label="Mesas">
+                    <td data-label="Plano">
                       <button
                         className="btn sm ghost"
-                        style={{ fontVariantNumeric: "tabular-nums", color: l.mesas_usadas >= l.limite_mesas ? "var(--warn-fg)" : undefined }}
                         onClick={() => setLimite(l)}
-                        aria-label={`Limite de mesas de ${l.nome}: ${l.mesas_usadas} de ${l.limite_mesas} em uso. Alterar`}
+                        aria-label={`Plano de ${l.nome}: ${PLANOS[l.plano]?.nome ?? l.plano}. Alterar`}
                         disabled={l.slug === "demo"}
                       >
-                        <b>{l.mesas_usadas}</b> / {l.limite_mesas}{l.slug !== "demo" && <Pencil className="icon" size={14} aria-hidden="true" />}
+                        {PLANOS[l.plano]?.nome ?? l.plano}{l.slug !== "demo" && <Pencil className="icon" size={14} aria-hidden="true" />}
                       </button>
+                    </td>
+                    <td data-label="Mesas">
+                      {temModuloEm(l.modulos, "mesa") ? (
+                        <button
+                          className="btn sm ghost"
+                          style={{ fontVariantNumeric: "tabular-nums", color: l.mesas_usadas >= l.limite_mesas ? "var(--warn-fg)" : undefined }}
+                          onClick={() => setLimite(l)}
+                          aria-label={`Limite de mesas de ${l.nome}: ${l.mesas_usadas} de ${l.limite_mesas} em uso. Alterar`}
+                          disabled={l.slug === "demo"}
+                        >
+                          <b>{l.mesas_usadas}</b> / {l.limite_mesas}{l.slug !== "demo" && <Pencil className="icon" size={14} aria-hidden="true" />}
+                        </button>
+                      ) : <span className="muted">—</span>}
+                    </td>
+                    <td data-label="Garçons" style={{ fontVariantNumeric: "tabular-nums", color: temModuloEm(l.modulos, "mesa") && l.garcons_usados >= l.limite_garcons ? "var(--warn-fg)" : undefined }}>
+                      {temModuloEm(l.modulos, "mesa") ? <><b>{l.garcons_usados}</b> / {l.limite_garcons}</> : <span className="muted">—</span>}
                     </td>
                     <td data-label="Estado">
                       <span className={`badge ${l.ativo ? "ok" : "bad"}`}>{l.ativo ? <Check size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}{l.ativo ? "Ativa" : "Suspensa"}</span>
@@ -318,14 +379,14 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
       )}
 
       {limite && (
-        <LimiteMesas
+        <PlanoLimites
           loja={limite}
           onClose={() => setLimite(null)}
-          onSalvar={async (n) => {
+          onSalvar={async (m) => {
             try {
-              await backend.alterarLimite(limite.slug, n);
+              await backend.alterarPlano(limite.slug, m);
               setLimite(null);
-              toast.show("Limite de mesas atualizado");
+              toast.show("Plano e limites atualizados");
               await carregar();
             } catch (e) {
               return (e as Error).message;

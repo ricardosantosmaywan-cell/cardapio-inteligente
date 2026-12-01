@@ -1,5 +1,6 @@
 import { adminClient, json, naoAutorizado, newToken, requireSuperAdmin, seguro, SLUG_RE, tempPassword } from "@/lib/server-admin";
 import { makeStoreSeed } from "@/lib/seed";
+import { isPlanoId, PLANOS } from "@/lib/planos";
 
 export const dynamic = "force-dynamic";
 
@@ -9,9 +10,12 @@ async function listar(req: Request) {
   const ctx = await requireSuperAdmin(req);
   if (!ctx) return naoAutorizado();
   const { sb } = ctx;
-  const { data: lojas, error } = await sb.from("lojas").select("slug,nome,moeda,ativo,criado_em,limite_mesas").order("criado_em", { ascending: false });
+  const { data: lojas, error } = await sb.from("lojas").select("slug,nome,moeda,ativo,criado_em,limite_mesas,plano,modulos,limite_garcons,pais").order("criado_em", { ascending: false });
   if (error) return json({ erro: error.message }, 500);
-  const { data: membros } = await sb.from("membros").select("user_id,loja,papel").eq("papel", "dono");
+  const { data: todos } = await sb.from("membros").select("user_id,loja,papel");
+  const membros = (todos ?? []).filter((m) => m.papel === "dono");
+  const garcons = new Map<string, number>();
+  for (const m of todos ?? []) if (m.papel === "garcom") garcons.set(m.loja, (garcons.get(m.loja) ?? 0) + 1);
   const emails = new Map<string, string>();
   for (const id of new Set((membros ?? []).map((m) => m.user_id))) {
     const { data } = await sb.auth.admin.getUserById(id);
@@ -25,7 +29,8 @@ async function listar(req: Request) {
     (lojas ?? []).map((l) => ({
       ...l,
       mesas_usadas: usadas.get(l.slug) ?? 0,
-      donos: (membros ?? []).filter((m) => m.loja === l.slug).map((m) => emails.get(m.user_id)).filter(Boolean),
+      garcons_usados: garcons.get(l.slug) ?? 0,
+      donos: membros.filter((m) => m.loja === l.slug).map((m) => emails.get(m.user_id)).filter(Boolean),
     })),
   );
 }
@@ -37,19 +42,29 @@ async function criar(req: Request) {
   if (!ctx) return naoAutorizado();
   const { sb } = ctx;
 
-  const b = (await req.json().catch(() => null)) as { nome?: string; slug?: string; moeda?: string; mesas?: number; emailDono?: string } | null;
+  const b = (await req.json().catch(() => null)) as { nome?: string; slug?: string; moeda?: string; mesas?: number; emailDono?: string; plano?: string; limiteGarcons?: number } | null;
   const nome = b?.nome?.trim() ?? "";
   const slug = b?.slug?.trim() ?? "";
   const moeda = b?.moeda === "EUR" ? "EUR" : "BRL";
-  const mesas = Math.floor(Number(b?.mesas ?? 5));
   const emailDono = b?.emailDono?.trim().toLowerCase() ?? "";
+  // plano: se não vier, é o Plano 3 (Mesa), como era antes dos planos
+  if (b?.plano !== undefined && !isPlanoId(b.plano)) return json({ erro: "Plano inválido." }, 400);
+  const plano = PLANOS[isPlanoId(b?.plano) ? b!.plano : "mesa"];
+  const comMesa = plano.modulos.includes("mesa");
+  const mesas = comMesa ? Math.floor(Number(b?.mesas ?? plano.limiteMesas)) : 0;
+  const limiteGarcons = b?.limiteGarcons === undefined ? plano.limiteGarcons : Math.floor(Number(b.limiteGarcons));
 
   if (nome.length < 2 || nome.length > 80) return json({ erro: "Informe o nome da loja (2 a 80 letras)." }, 400);
   if (!SLUG_RE.test(slug) || slug.length < 3 || slug.length > 40) return json({ erro: "Endereço inválido: use 3 a 40 letras minúsculas, números e hífen." }, 400);
-  if (!Number.isFinite(mesas) || mesas < 1 || mesas > 60) return json({ erro: "Número de mesas entre 1 e 60." }, 400);
+  if (comMesa && (!Number.isFinite(mesas) || mesas < 1 || mesas > 60)) return json({ erro: "Número de mesas entre 1 e 60." }, 400);
+  if (!Number.isFinite(limiteGarcons) || limiteGarcons < 0 || limiteGarcons > 200) return json({ erro: "O limite de garçons deve estar entre 0 e 200." }, 400);
   if (emailDono && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailDono)) return json({ erro: "E-mail do dono inválido." }, 400);
 
-  const { error: eLoja } = await sb.from("lojas").insert({ slug, nome, moeda, limite_mesas: mesas });
+  const { error: eLoja } = await sb.from("lojas").insert({
+    slug, nome, moeda, limite_mesas: comMesa ? mesas : 1,
+    plano: plano.id, modulos: plano.modulos, limite_garcons: comMesa ? limiteGarcons : 0,
+    pais: moeda === "EUR" ? "PT" : "BR",
+  });
   if (eLoja) return json({ erro: eLoja.code === "23505" ? "Já existe uma loja com esse endereço." : eLoja.message }, eLoja.code === "23505" ? 409 : 500);
 
   const rollback = async (erro: string) => {

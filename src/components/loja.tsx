@@ -1,14 +1,27 @@
 "use client";
+import Link from "next/link";
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
 import { configureStore, useDB, useMounted, useStoreStatus } from "@/lib/store";
 import { setCurrency } from "@/lib/utils";
 import { getSupabase, REMOTE } from "@/lib/supabase";
-import { isSuspendedLocal, limiteLocal } from "@/lib/local-lojas";
+import { configLocal, isSuspendedLocal, limiteLocal } from "@/lib/local-lojas";
+import { planoQueInclui, temModuloEm, type Modulo, type PlanoId } from "@/lib/planos";
 import { ErrorState } from "@/components/ui";
 
-const Ctx = createContext<{ slug: string; base: string; limiteMesas: number | null }>({ slug: "", base: "", limiteMesas: null });
+type Ctx = {
+  slug: string;
+  base: string;
+  limiteMesas: number | null;
+  limiteGarcons: number | null;
+  plano: PlanoId | null;
+  /** null enquanto carrega. Quem decide é o servidor; isto só serve para mostrar ou esconder o que não foi contratado. */
+  modulos: string[] | null;
+  temModulo: (m: Modulo) => boolean;
+};
 
-/** Slug da loja atual e prefixo das rotas (`/l/<slug>`). */
+const Ctx = createContext<Ctx>({ slug: "", base: "", limiteMesas: null, limiteGarcons: null, plano: null, modulos: null, temModulo: () => false });
+
+/** Slug da loja atual, prefixo das rotas (`/l/<slug>`), limites e módulos contratados. */
 export const useLoja = () => useContext(Ctx);
 
 /**
@@ -21,19 +34,31 @@ export function LojaProvider({ slug, children }: { slug: string; children: React
   const status = useStoreStatus();
   const db = useDB();
   setCurrency(db.establishment.currency);
-  // limite de mesas contratadas (só o administrador o altera)
-  const [limiteMesas, setLimiteMesas] = useState<number | null>(null);
+  // limites e módulos contratados (só o administrador os altera)
+  const [cfg, setCfg] = useState<{ limiteMesas: number | null; limiteGarcons: number | null; plano: PlanoId | null; modulos: string[] | null }>({
+    limiteMesas: null, limiteGarcons: null, plano: null, modulos: null,
+  });
   useEffect(() => {
+    setCfg({ limiteMesas: null, limiteGarcons: null, plano: null, modulos: null });
     if (!REMOTE) {
-      setLimiteMesas(limiteLocal(slug));
+      const c = configLocal(slug);
+      setCfg({ limiteMesas: limiteLocal(slug), limiteGarcons: c.limiteGarcons, plano: c.plano, modulos: c.modulos });
       return;
     }
     getSupabase()
       ?.from("lojas")
-      .select("limite_mesas")
+      .select("limite_mesas,limite_garcons,plano,modulos")
       .eq("slug", slug)
       .maybeSingle()
-      .then(({ data }) => setLimiteMesas(data?.limite_mesas ?? null));
+      .then(({ data }) =>
+        setCfg({
+          limiteMesas: data?.limite_mesas ?? null,
+          limiteGarcons: data?.limite_garcons ?? null,
+          plano: (data?.plano as PlanoId | undefined) ?? null,
+          // loja sem a coluna (migração por correr): comporta-se como antes dos planos
+          modulos: (data?.modulos as string[] | undefined) ?? ["mesa"],
+        }),
+      );
   }, [slug]);
 
   if (!mounted) return null;
@@ -70,5 +95,32 @@ export function LojaProvider({ slug, children }: { slug: string; children: React
       </div>
     );
   }
-  return <Ctx.Provider value={{ slug, base: `/l/${slug}`, limiteMesas }}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={{ slug, base: `/l/${slug}`, ...cfg, temModulo: (m) => temModuloEm(cfg.modulos, m) }}>{children}</Ctx.Provider>
+  );
+}
+
+/** Ecrã mostrado quando se abre uma área de um módulo que o plano da loja não inclui. */
+export function ModuloIndisponivel({ modulo, publico = false }: { modulo: Modulo; publico?: boolean }) {
+  const { base } = useLoja();
+  return (
+    <div className="screen-center" role="alert">
+      <div className="big-emoji" aria-hidden="true">🔒</div>
+      <h1 className="center">{publico ? "Indisponível" : "Fora do plano contratado"}</h1>
+      <p className="muted center">
+        {publico
+          ? "O cardápio por mesa não está ativo neste estabelecimento. Fale com a equipa."
+          : `Esta área não está incluída no plano desta loja. Disponível no ${planoQueInclui(modulo)}.`}
+      </p>
+      <Link href={base} className="btn block">← Voltar</Link>
+    </div>
+  );
+}
+
+/** Mostra o conteúdo só se a loja tem o módulo. Enquanto os módulos carregam, não mostra nada. */
+export function RequerModulo({ modulo, publico, children }: { modulo: Modulo; publico?: boolean; children: ReactNode }) {
+  const { modulos } = useLoja();
+  if (modulos === null) return null;
+  if (!temModuloEm(modulos, modulo)) return <ModuloIndisponivel modulo={modulo} publico={publico} />;
+  return <>{children}</>;
 }

@@ -11,20 +11,23 @@ const STATE_LABEL = { livre: "Livre", ocupada: "Ocupada", conta: "Pediu a conta"
 /** Com Supabase: só o nome e os acessos. Os tokens das mesas nunca aparecem aqui (são o segredo de cada QR). */
 function Entrada() {
   const db = useDB();
-  const { base } = useLoja();
+  const { base, temModulo } = useLoja();
+  const comMesa = temModulo("mesa");
   return (
     <div className="hub-bg">
       <main className="hub">
         <header className="hub-hero stack">
           <h1>🍽️ {db.establishment.name}</h1>
-          <p>Cardápio digital por mesa. Clientes: leiam o QR code da sua mesa para ver o cardápio e pedir.</p>
+          <p>{comMesa ? "Cardápio digital por mesa. Clientes: leiam o QR code da sua mesa para ver o cardápio e pedir." : "Cardápio digital."}</p>
         </header>
         <section className="grid two">
-          <Link href={`${base}/garcom`} className="card stack">
-            <h2>🧑‍🍳 Garçom</h2>
-            <p className="muted small">Mesas, pedidos novos, produtos em falta e fechamento de conta.</p>
-            <span className="btn primary">Entrar como garçom</span>
-          </Link>
+          {comMesa && (
+            <Link href={`${base}/garcom`} className="card stack">
+              <h2>🧑‍🍳 Garçom</h2>
+              <p className="muted small">Mesas, pedidos novos, produtos em falta e fechamento de conta.</p>
+              <span className="btn primary">Entrar como garçom</span>
+            </Link>
+          )}
           <Link href={`${base}/dono`} className="card stack">
             <h2>🛠️ Dono</h2>
             <p className="muted small">Produtos, fotos, categorias, ofertas do dia, mesas e QR codes.</p>
