@@ -3,14 +3,19 @@ import { useState } from "react";
 import { Plus, X, Check, Camera } from "lucide-react";
 import { mutate, useDB } from "@/lib/store";
 import { EmptyState, Modal, ProductThumb, Thumb, useToast } from "@/components/ui";
-import { compressImage, currencySymbol, money, parseMoney, toMoneyInput, uid } from "@/lib/utils";
+import { currencySymbol, money, parseMoney, toMoneyInput, uid } from "@/lib/utils";
+import { apagarFoto, salvarFoto } from "@/lib/fotos";
+import { useLoja } from "@/components/loja";
 import type { Product } from "@/lib/types";
 
-type Draft = { id?: string; name: string; description: string; price: string; categoryId: string; emoji: string; photo?: string; available: boolean };
+/** `fotoOriginal`: a foto que o produto já tinha ao abrir. Serve para apagar do armazenamento a que for trocada ou descartada. */
+type Draft = { id?: string; name: string; description: string; price: string; categoryId: string; emoji: string; photo?: string; fotoOriginal?: string; available: boolean };
 
 export default function Produtos() {
   const db = useDB();
+  const { slug } = useLoja();
   const toast = useToast();
+  const [enviando, setEnviando] = useState(false);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -27,7 +32,35 @@ export default function Produtos() {
   };
   const openEdit = (p: Product) => {
     setErr("");
-    setDraft({ ...p, price: toMoneyInput(p.price) });
+    setDraft({ ...p, price: toMoneyInput(p.price), fotoOriginal: p.photo });
+  };
+
+  /** Foto enviada nesta janela e ainda não guardada: se for trocada ou descartada, não fica sem uso no armazenamento. */
+  const foiEnviadaAgora = (d: Draft) => !!d.photo && d.photo !== d.fotoOriginal;
+
+  const trocarFoto = async (f: File) => {
+    if (!draft) return;
+    setErr("");
+    setEnviando(true);
+    try {
+      const url = await salvarFoto(slug, f);
+      if (foiEnviadaAgora(draft)) void apagarFoto(draft.photo);
+      setDraft((d) => d && { ...d, photo: url });
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+    setEnviando(false);
+  };
+
+  const tirarFoto = () => {
+    if (!draft) return;
+    if (foiEnviadaAgora(draft)) void apagarFoto(draft.photo);
+    setDraft({ ...draft, photo: undefined });
+  };
+
+  const fechar = () => {
+    if (draft && foiEnviadaAgora(draft)) void apagarFoto(draft.photo);
+    setDraft(null);
   };
 
   const save = () => {
@@ -44,6 +77,8 @@ export default function Produtos() {
       if (draft.id) Object.assign(d.products.find((p) => p.id === draft.id)!, data);
       else d.products.push({ id: uid("p"), ...data });
     });
+    // a foto que o produto tinha e foi trocada ou removida deixa de ser precisa
+    if (draft.fotoOriginal && draft.fotoOriginal !== draft.photo) void apagarFoto(draft.fotoOriginal);
     setDraft(null);
     toast.show("Produto salvo ✅");
   };
@@ -75,7 +110,7 @@ export default function Produtos() {
                 <td data-label="Estado"><span className={`badge ${p.available ? "ok" : "bad"}`}>{p.available ? <><Check className="icon" size={14} aria-hidden="true" /> Disponível</> : <><X className="icon" size={14} aria-hidden="true" /> Esgotado</>}</span></td>
                 <td className="right" data-label="">
                   <button className="btn sm" onClick={() => openEdit(p)}>Editar</button>{" "}
-                  <button className="btn sm danger" aria-label={`Remover ${p.name}`} onClick={() => confirm(`Remover “${p.name}”?`) && mutate((d) => { d.products = d.products.filter((x) => x.id !== p.id); })}><X className="icon" size={18} aria-hidden="true" /></button>
+                  <button className="btn sm danger" aria-label={`Remover ${p.name}`} onClick={() => { if (!confirm(`Remover “${p.name}”?`)) return; mutate((d) => { d.products = d.products.filter((x) => x.id !== p.id); }); void apagarFoto(p.photo); }}><X className="icon" size={18} aria-hidden="true" /></button>
                 </td>
               </tr>
             ))}
@@ -85,18 +120,19 @@ export default function Produtos() {
       </div>
 
       {draft && (
-        <Modal title={draft.id ? "Editar produto" : "Novo produto"} onClose={() => setDraft(null)}>
+        <Modal title={draft.id ? "Editar produto" : "Novo produto"} onClose={fechar}>
           <div className="row">
             <Thumb large emoji={draft.emoji} photo={draft.photo} />
             <div className="stack grow" style={{ gap: 8 }}>
-              <label className="btn" style={{ cursor: "pointer" }}>
-                <Camera className="icon" size={18} aria-hidden="true" /> Enviar foto
-                <input type="file" accept="image/*" hidden onChange={async (e) => {
+              <label className="btn" style={{ cursor: "pointer" }} aria-disabled={enviando}>
+                <Camera className="icon" size={18} aria-hidden="true" /> {enviando ? "Enviando…" : "Enviar foto"}
+                <input type="file" accept="image/*" hidden disabled={enviando} onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) setDraft({ ...draft, photo: await compressImage(f) });
+                  e.target.value = ""; // permite escolher a mesma foto outra vez
+                  if (f) void trocarFoto(f);
                 }} />
               </label>
-              {draft.photo && <button className="btn sm ghost" onClick={() => setDraft({ ...draft, photo: undefined })}>Remover foto</button>}
+              {draft.photo && <button className="btn sm ghost" onClick={tirarFoto} disabled={enviando}>Remover foto</button>}
               <div className="field">
                 <label htmlFor="em">Ícone (sem foto)</label>
                 <input id="em" className="input" value={draft.emoji} maxLength={4} onChange={(e) => setDraft({ ...draft, emoji: e.target.value })} />
@@ -115,7 +151,7 @@ export default function Produtos() {
           </div>
           <label className="row"><input type="checkbox" checked={draft.available} onChange={(e) => setDraft({ ...draft, available: e.target.checked })} /> Disponível hoje</label>
           {err && <div className="alert bad" role="alert">{err}</div>}
-          <button className="btn primary block" onClick={save}>Salvar</button>
+          <button className="btn primary block" onClick={save} disabled={enviando}>Salvar</button>
         </Modal>
       )}
       {toast.node}

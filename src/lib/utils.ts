@@ -109,8 +109,8 @@ export function beep() {
   }
 }
 
-/** Reduz a foto enviada pelo dono antes de a guardar (PRD: imagens leves). */
-export function compressImage(file: File, max = 640): Promise<string> {
+/** Desenha a imagem num canvas com o lado maior limitado a `max` pixels. */
+function paraCanvas(file: File, max: number): Promise<HTMLCanvasElement> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("Falha ao ler a imagem"));
@@ -123,12 +123,23 @@ export function compressImage(file: File, max = 640): Promise<string> {
         c.width = Math.round(img.width * k);
         c.height = Math.round(img.height * k);
         c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-        resolve(c.toDataURL("image/jpeg", 0.75));
+        resolve(c);
       };
       img.src = reader.result as string;
     };
     reader.readAsDataURL(file);
   });
+}
+
+/** Reduz a foto enviada pelo dono antes de a guardar (PRD: imagens leves). Devolve uma data URL (modo local). */
+export async function compressImage(file: File, max = 640): Promise<string> {
+  return (await paraCanvas(file, max)).toDataURL("image/jpeg", 0.75);
+}
+
+/** O mesmo, mas devolve o ficheiro JPEG, pronto a enviar para o armazenamento. */
+export async function compressImageBlob(file: File, max = 640): Promise<Blob> {
+  const c = await paraCanvas(file, max);
+  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("Falha ao preparar a imagem"))), "image/jpeg", 0.75));
 }
 
 export const parseMoney = (s: string) => Math.round(parseFloat(s.replace(",", ".")) * 100);

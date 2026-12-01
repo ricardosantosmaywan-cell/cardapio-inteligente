@@ -3,13 +3,18 @@ import { useState } from "react";
 import { Plus, Camera } from "lucide-react";
 import { mutate, useDB } from "@/lib/store";
 import { Modal, Thumb, EmptyState, Switch } from "@/components/ui";
-import { compressImage, currencySymbol, DAYS, money, offerLive, parseMoney, toMoneyInput, uid } from "@/lib/utils";
+import { currencySymbol, DAYS, money, offerLive, parseMoney, toMoneyInput, uid } from "@/lib/utils";
+import { apagarFoto, salvarFoto } from "@/lib/fotos";
+import { useLoja } from "@/components/loja";
 import type { Offer } from "@/lib/types";
 
-type Draft = Omit<Offer, "price" | "normalPrice"> & { price: string; normalPrice: string };
+/** `fotoOriginal`: a imagem que a oferta já tinha ao abrir. Serve para apagar do armazenamento a que for trocada ou descartada. */
+type Draft = Omit<Offer, "price" | "normalPrice"> & { price: string; normalPrice: string; fotoOriginal?: string };
 
 export default function Ofertas() {
   const db = useDB();
+  const { slug } = useLoja();
+  const [enviando, setEnviando] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [err, setErr] = useState("");
   const offers = [...db.offers].sort((a, b) => a.order - b.order);
@@ -27,10 +32,41 @@ export default function Ofertas() {
     if (!Number.isFinite(price) || !Number.isFinite(normalPrice)) return setErr("Informe o preço da oferta e o preço normal.");
     if (!draft.days.length) return setErr("Escolha pelo menos um dia.");
     mutate((d) => {
-      const data = { ...draft, title: draft.title.trim(), price, normalPrice };
+      const { fotoOriginal: _antiga, ...resto } = draft; // `fotoOriginal` é só do formulário, não vai para a loja
+      void _antiga;
+      const data = { ...resto, title: draft.title.trim(), price, normalPrice };
       if (draft.id) Object.assign(d.offers.find((o) => o.id === draft.id)!, data);
       else d.offers.push({ ...data, id: uid("o") });
     });
+    // a imagem que a oferta tinha e foi trocada ou removida deixa de ser precisa
+    if (draft.fotoOriginal && draft.fotoOriginal !== draft.photo) void apagarFoto(draft.fotoOriginal);
+    setDraft(null);
+  };
+
+  const foiEnviadaAgora = (d: Draft) => !!d.photo && d.photo !== d.fotoOriginal;
+
+  const trocarFoto = async (f: File) => {
+    if (!draft) return;
+    setErr("");
+    setEnviando(true);
+    try {
+      const url = await salvarFoto(slug, f);
+      if (foiEnviadaAgora(draft)) void apagarFoto(draft.photo);
+      setDraft((d) => d && { ...d, photo: url });
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+    setEnviando(false);
+  };
+
+  const tirarFoto = () => {
+    if (!draft) return;
+    if (foiEnviadaAgora(draft)) void apagarFoto(draft.photo);
+    setDraft({ ...draft, photo: undefined });
+  };
+
+  const fechar = () => {
+    if (draft && foiEnviadaAgora(draft)) void apagarFoto(draft.photo);
     setDraft(null);
   };
 
@@ -60,9 +96,9 @@ export default function Ofertas() {
                 </div>
               </div>
               <div className="row wrap">
-                <button className="btn sm" onClick={() => { setErr(""); setDraft({ ...o, price: toMoneyInput(o.price), normalPrice: toMoneyInput(o.normalPrice) }); }}>Editar</button>
+                <button className="btn sm" onClick={() => { setErr(""); setDraft({ ...o, price: toMoneyInput(o.price), normalPrice: toMoneyInput(o.normalPrice), fotoOriginal: o.photo }); }}>Editar</button>
                 <button className="btn sm" onClick={() => mutate((d) => { const x = d.offers.find((y) => y.id === o.id)!; x.active = !x.active; })}>{o.active ? "Desativar" : "Ativar"}</button>
-                <button className="btn sm danger" onClick={() => confirm("Remover esta oferta?") && mutate((d) => { d.offers = d.offers.filter((x) => x.id !== o.id); })}>Remover</button>
+                <button className="btn sm danger" onClick={() => { if (!confirm("Remover esta oferta?")) return; mutate((d) => { d.offers = d.offers.filter((x) => x.id !== o.id); }); void apagarFoto(o.photo); }}>Remover</button>
               </div>
             </div>
           );
@@ -71,7 +107,7 @@ export default function Ofertas() {
       </div>
 
       {draft && preview && (
-        <Modal title={draft.id ? "Editar oferta" : "Nova oferta"} onClose={() => setDraft(null)}>
+        <Modal title={draft.id ? "Editar oferta" : "Nova oferta"} onClose={fechar}>
           <div className="offer" aria-label="Pré-visualização">
             <Thumb emoji={preview.emoji} photo={preview.photo} />
             <div className="grow stack" style={{ gap: 4 }}>
@@ -81,10 +117,10 @@ export default function Ofertas() {
             </div>
           </div>
           <div className="row wrap">
-            <label className="btn" style={{ cursor: "pointer" }}><Camera className="icon" size={18} aria-hidden="true" /> Enviar imagem
-              <input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) setDraft({ ...draft, photo: await compressImage(f) }); }} />
+            <label className="btn" style={{ cursor: "pointer" }} aria-disabled={enviando}><Camera className="icon" size={18} aria-hidden="true" /> {enviando ? "Enviando…" : "Enviar imagem"}
+              <input type="file" accept="image/*" hidden disabled={enviando} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void trocarFoto(f); }} />
             </label>
-            {draft.photo && <button className="btn sm ghost" onClick={() => setDraft({ ...draft, photo: undefined })}>Remover imagem</button>}
+            {draft.photo && <button className="btn sm ghost" onClick={tirarFoto} disabled={enviando}>Remover imagem</button>}
             <div className="field" style={{ width: 90 }}><label htmlFor="oe">Ícone</label><input id="oe" className="input" maxLength={4} value={draft.emoji} onChange={(e) => setDraft({ ...draft, emoji: e.target.value })} /></div>
           </div>
           <div className="row">
@@ -111,7 +147,7 @@ export default function Ofertas() {
           </div>
           <Switch label="Ativa" checked={draft.active} onChange={(v) => setDraft({ ...draft, active: v })} />
           {err && <div className="alert bad" role="alert">{err}</div>}
-          <button className="btn primary block" onClick={save}>Salvar oferta</button>
+          <button className="btn primary block" onClick={save} disabled={enviando}>Salvar oferta</button>
         </Modal>
       )}
     </main>

@@ -56,7 +56,7 @@ Projeto novo: `supabase/schema-multiloja.sql` já inclui tudo.
 
 ## Limites conhecidos (antes de clientes reais em volume)
 
-- Fotos ainda vão como data URL dentro do estado da loja (migrar para Supabase Storage); o cardápio público também as leva.
+- Com Supabase, as fotos novas vão para o armazenamento de imagens (`supabase/migracao-fotos.sql`); lojas com fotos antigas usam o botão "Migrar fotos" na ficha do `/admin`. No modo local continuam a ser data URLs.
 - Texto de privacidade (LGPD) ainda é um espaço reservado.
 - O cliente à mesa atualiza de 3 em 3 segundos (consulta), sem Realtime.
 - Sem limite de pedidos por IP/minuto: falta proteção contra um script que tente adivinhar QR codes ou criar muitos convidados.

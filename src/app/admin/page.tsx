@@ -59,6 +59,8 @@ type Backend = {
   alterarContacto: (slug: string, c: { nome: string; telefone: string }) => Promise<void>;
   ficha: (slug: string) => Promise<Ficha>;
   adicionarNota: (slug: string, texto: string) => Promise<void>;
+  /** passa as fotos que ainda estão dentro do estado da loja para o armazenamento (só com Supabase) */
+  migrarFotos?: (slug: string) => Promise<{ migradas: number; ignoradas: number }>;
   redefinir?: (slug: string) => Promise<string>;
 };
 
@@ -73,6 +75,7 @@ const remoteBackend: Backend = {
   alterarContacto: async (slug, contacto) => void (await api(`/api/admin/lojas/${slug}`, "PATCH", { contacto })),
   ficha: (slug) => api<Ficha>(`/api/admin/lojas/${slug}`, "GET"),
   adicionarNota: async (slug, texto) => void (await api(`/api/admin/lojas/${slug}/notas`, "POST", { texto })),
+  migrarFotos: (slug) => api(`/api/admin/lojas/${slug}/migrar-fotos`, "POST", {}),
   redefinir: async (slug) => (await api<{ senhaTemporaria: string }>(`/api/admin/lojas/${slug}`, "PATCH", { resetSenha: true })).senhaTemporaria,
 };
 
@@ -355,6 +358,7 @@ function descreveEvento(e: EventoLoja, moeda: string): string {
     case "suspensa": return "Loja suspensa.";
     case "reativada": return "Loja reativada.";
     case "nova_senha_dono": return "Nova senha temporária gerada para o dono.";
+    case "fotos_migradas": return `Fotos migradas para o armazenamento: ${txt(d.migradas)}.`;
     case "contacto": return `Contacto atualizado (${((d.atualizado as string[]) ?? []).join(", ")}).`;
     case "pagamento": return `Pagamento registado. Vencimento: ${data(d.vence_de)} → ${data(d.vence_para)}.`;
     case "plano_ou_limites": {
@@ -422,7 +426,7 @@ function FichaLoja({ loja, backend, hoje, onClose, onMudou }: { loja: Loja; back
     setErro("");
     try {
       await f();
-      toast.show(ok);
+      if (ok) toast.show(ok);
       await onMudou();
       await carregarFicha();
     } catch (e) {
@@ -524,6 +528,26 @@ function FichaLoja({ loja, backend, hoje, onClose, onMudou }: { loja: Loja; back
           <button className="btn" disabled={busy || demo}>Salvar contacto</button>
         </form>
       </section>
+
+      {backend.migrarFotos && !demo && (
+        <section className="stack" aria-label="Fotos">
+          <h3>Fotos</h3>
+          <p className="small muted">Fotos enviadas antes desta versão ficam dentro dos dados da loja e tornam o cardápio pesado. Este botão passa-as para o armazenamento de imagens. Pode usar mais de uma vez: só mexe nas que ainda faltam.</p>
+          <div>
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              onClick={() => void executa(async () => {
+                const r = await backend.migrarFotos!(loja.slug);
+                toast.show(r.migradas ? `${r.migradas} ${r.migradas === 1 ? "foto migrada" : "fotos migradas"}` : "Nenhuma foto por migrar");
+              }, "")}
+            >
+              Migrar fotos para o armazenamento
+            </button>
+          </div>
+        </section>
+      )}
 
       <section className="stack" aria-label="Notas internas">
         <h3>Notas internas</h3>
