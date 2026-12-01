@@ -113,7 +113,7 @@ A ordem em que vamos construir. Marcar `[x]` quando o passo estiver feito **e ve
 **Fase 1: fundações**
 - [x] 4. 1.1 Plano e módulos por loja (feito na branch `fase-1-1-planos`, em pull request)
 - [x] 5. 1.8 Lista de lojas com datas da assinatura (feito na branch `fase-1-8-lista-lojas`, em pull request)
-- [ ] 6. 1.2 Fotos no armazenamento de imagens
+- [x] 6. 1.2 Fotos no armazenamento de imagens (feito na branch `fase-1-2-fotos`, em pull request)
 - [ ] 7. 1.3 Perfil da loja
 - [ ] 8. 1.4 Produto com opções e alergénios
 - [ ] 9. 1.5 Preço com opções no servidor
@@ -137,7 +137,7 @@ Tamanhos relativos: P pequeno, M médio, G grande. Documento detalhado (com fich
 
 ### Fase 1 · Fundações comuns
 - [x] 1.1 Plano e módulos por loja, bloqueio no servidor (M). Feito, ver Registo de alterações. Inclui `limite_garcons` (entrada: 2) com verificação na API da Equipe, hoje inexistente; `limite_mesas` já existe (entrada: 5)
-- [ ] 1.2 Fotos no armazenamento de imagens (M)
+- [x] 1.2 Fotos no armazenamento de imagens (M). Feito, ver Registo de alterações.
 - [ ] 1.3 Perfil da loja: logo, capa, cor, horários, WhatsApp, taxas (M)
 - [ ] 1.4 Produto com opções, alergénios e destaque (G)
 - [ ] 1.5 Preço com opções calculado no servidor (M)
@@ -228,7 +228,22 @@ Regra: preço, plano e disponibilidade são sempre conferidos no servidor.
 
 Formato: data, o que mudou, onde, e se houve SQL.
 
-### 2026-12-01 · Passo 1.8: lista de lojas com a assinatura (branch `fase-1-8-lista-lojas`, em pull request)
+### 2026-12-01 · Passo 1.2: fotos no armazenamento de imagens (branch `fase-1-2-fotos`, em pull request)
+**Banco** (`supabase/migracao-fotos.sql`, aplicado no `appfood-teste`; correr depois de `migracao-assinaturas.sql`)
+- Espaço `fotos` (público para leitura, 1 MB por ficheiro, só JPEG, PNG e WebP). Cada foto fica em `fotos/<endereço-da-loja>/<id>.jpg`; o estado da loja guarda só o endereço público.
+- Regras: **só o dono da própria loja (ativa) e o administrador** enviam, trocam e apagam, e só na pasta da sua loja. Garçom, visitante e dono de loja suspensa não escrevem. Não há listagem pública das pastas.
+- Verificado no banco, simulando cada papel (11 casos): dono só na própria pasta, recusa em pasta de outra loja, na raiz e ao mover para outra loja; visitante e garçom recusados; loja suspensa recusada; administrador escreve em qualquer uma. O banco não deixa apagar de `storage.objects` por SQL, por isso apagar só se testa pela API (testado ao vivo).
+
+**Código**
+- `src/lib/foto-url.ts` (funções puras de endereços e data URLs) e `src/lib/fotos.ts` (`salvarFoto`, `apagarFoto`). A foto é reduzida no navegador (lado maior 640 px, JPEG 75%) antes de enviar. Sem Supabase (modo local) continua a ser data URL.
+- Produtos e ofertas usam o novo envio. A foto trocada, removida, descartada ao fechar a janela, ou do produto apagado, é apagada do armazenamento. Enquanto envia, o botão Salvar fica desativado.
+- `POST /api/admin/lojas/[slug]/migrar-fotos` e botão "Migrar fotos para o armazenamento" na ficha: passa as fotos antigas (data URL) para o armazenamento e troca-as pelo endereço. Idempotente. Se a loja for alterada durante a migração, não grava e apaga o que enviou (409).
+- Testes: `tests/fotos.spec.ts` (4 puros e 3 de ecrã em modo local). Total de 29 a passar.
+
+**Verificado com o Supabase real (como administrador, pela interface):** um PNG de 929 KB virou um JPEG de 56 KB; qualquer pessoa lê a foto pelo endereço (200); a listagem pública vem vazia; um envio sem login dá 403; o cardápio público guarda só o endereço; remover a foto e guardar apagou o ficheiro; a migração converteu uma data URL e repetir não duplica. Dados de teste removidos (0 ficheiros, Maltafood sem produtos).
+**Resto por fazer:** o ficheiro não é apagado quando se apaga uma loja inteira (o `/admin` ainda não apaga lojas). A Maltafood ficou com um evento `fotos_migradas` no histórico, do teste. Não testei o envio com o login do **dono** (só como administrador); o banco foi testado para o papel de dono.
+
+### 2026-12-01 · Passo 1.8: lista de lojas com a assinatura (branch `fase-1-8-lista-lojas`, integrada na main pelo pull request #12)
 **Banco** (`supabase/migracao-assinaturas.sql`, aplicado no `appfood-teste`; correr depois de `migracao-planos.sql`)
 - `lojas` ganha `assinatura_inicio`, `assinatura_dia`, `assinatura_vence`, `assinatura_valor` (centavos), `assinatura_ciclo`, `contacto_nome` e `contacto_telefone`, com restrições (dia 1 a 31, valor não negativo, ciclo mensal ou anual).
 - Novas tabelas `lojas_notas` e `lojas_historico`, só legíveis pelo super admin. O histórico é imutável (gatilho), mas apaga-se junto com a loja.
