@@ -69,7 +69,7 @@ export const Skeleton = ({ h = 16, w = "100%" }: { h?: number; w?: number | stri
 
 export const ProductThumb = ({ p, xl }: { p: Product; xl?: boolean }) => <Thumb emoji={p.emoji} photo={p.photo} xl={xl} />;
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, onClose, children, largo }: { title: string; onClose: () => void; children: ReactNode; largo?: boolean }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -77,7 +77,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   }, [onClose]);
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
+      <div className={`modal${largo ? " largo" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="row between">
           <h2>{title}</h2>
           <button className="btn sm ghost" onClick={onClose} aria-label="Fechar"><X className="icon" size={18} aria-hidden="true" /></button>

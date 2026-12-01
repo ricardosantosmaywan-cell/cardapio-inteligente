@@ -23,6 +23,23 @@ export async function requireSuperAdmin(req: Request) {
   return row ? { sb, userId: data.user.id } : null;
 }
 
+type Admin = { sb: ReturnType<typeof adminClient>; userId: string };
+
+/** E-mail de quem fez a alteração, para o histórico e as notas ficarem legíveis. */
+export async function emailDoAdmin(a: Admin): Promise<string> {
+  const { data } = await a.sb.auth.admin.getUserById(a.userId);
+  return data.user?.email ?? a.userId;
+}
+
+/**
+ * Regista no histórico da loja quem mudou o quê. Nunca se altera nem se apaga (o banco impede).
+ * Se o registo falhar não derruba a alteração já feita, mas o erro fica no log do servidor.
+ */
+export async function registarHistorico(a: Admin, loja: string, evento: string, detalhe: Record<string, unknown>) {
+  const { error } = await a.sb.from("lojas_historico").insert({ loja, evento, detalhe, autor: await emailDoAdmin(a) });
+  if (error) console.error("[historico]", loja, evento, error.message);
+}
+
 /**
  * Confirma que quem chama está logado e é DONO desta loja (ou super admin).
  * Um dono nunca gere a equipe de outra loja.

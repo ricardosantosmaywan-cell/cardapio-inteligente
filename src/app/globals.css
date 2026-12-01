@@ -343,6 +343,7 @@ table.data tbody tr:hover td { background: var(--surface-2); }
   padding: 24px; display: flex; flex-direction: column; gap: 16px; box-shadow: var(--shadow-3);
 }
 .modal h2 { font-size: 1.4rem; }
+.modal.largo { max-width: 780px; }
 @media (max-width: 640px) {
   /* no celular a janela vira folha inferior */
   .modal-back { place-items: end center; padding: 0; }

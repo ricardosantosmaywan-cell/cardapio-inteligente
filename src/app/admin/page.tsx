@@ -1,20 +1,31 @@
 "use client";
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { getSupabase, REMOTE } from "@/lib/supabase";
 import { Check, Copy, ExternalLink, KeyRound, LogOut, Pause, Pencil, Play, Plus, Store, UserRound } from "lucide-react";
 import { ClientOnly, Copiavel, EmptyState, ErrorState, Modal, Skeleton, useToast } from "@/components/ui";
 import { BotaoSenha } from "@/components/senha";
-import { createLocal, listLocal, setAtivoLocal, setPlanoLocal, usadasLocal } from "@/lib/local-lojas";
+import {
+  adicionarNotaLocal, createLocal, fichaLocal, listLocal, registarPagamentoLocal, setAssinaturaLocal, setAtivoLocal, setContactoLocal,
+  setPlanoLocal, usadasLocal, type EventoLoja, type NotaLoja,
+} from "@/lib/local-lojas";
 import { isPlanoId, PLANO_IDS, PLANOS, temModuloEm, type PlanoId } from "@/lib/planos";
+import {
+  diasAtraso, diasEntre, formatData, formatValor, hojeISO, parseValor, proximoVencimento, situacao, textoVencimento, valorParaCampo,
+  type Ciclo, type EntradaAssinatura, type Situacao,
+} from "@/lib/assinatura";
 
 type Loja = {
   slug: string; nome: string; moeda: "BRL" | "EUR"; ativo: boolean; criado_em: string; donos: string[];
   limite_mesas: number; mesas_usadas: number;
   plano: PlanoId; modulos: string[]; limite_garcons: number; garcons_usados: number;
+  assinatura_inicio: string | null; assinatura_dia: number | null; assinatura_vence: string | null;
+  assinatura_valor: number | null; assinatura_ciclo: Ciclo;
+  contacto_nome: string | null; contacto_telefone: string | null;
 };
-type Mudanca = { plano?: PlanoId; limiteMesas?: number; limiteGarcons?: number };
 type Criada = { slug: string; nome: string; senhaTemporaria?: string; donoJaExistia?: boolean; email?: string };
+type Mudanca = { plano?: PlanoId; limiteMesas?: number; limiteGarcons?: number };
+type Ficha = { notas: NotaLoja[]; historico: EventoLoja[] };
 
 const slugify = (s: string) =>
   s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
@@ -32,7 +43,7 @@ async function api<T>(path: string, method: string, body?: unknown): Promise<T> 
   return j as T;
 }
 
-type Novo = { nome: string; slug: string; moeda: "BRL" | "EUR"; mesas: number; emailDono: string; plano: PlanoId };
+type Novo = { nome: string; slug: string; moeda: "BRL" | "EUR"; mesas: number; emailDono: string; plano: PlanoId; assinatura: EntradaAssinatura };
 
 /** Duas origens para a mesma tela: Supabase (real) ou localStorage (modo local). */
 type Backend = {
@@ -42,6 +53,12 @@ type Backend = {
   alternar: (slug: string, ativo: boolean) => Promise<void>;
   /** plano e limites da loja (mudar o plano troca os módulos; nada é apagado) */
   alterarPlano: (slug: string, m: Mudanca) => Promise<void>;
+  alterarAssinatura: (slug: string, e: EntradaAssinatura) => Promise<void>;
+  /** pagamento recebido: o próximo vencimento avança um ciclo */
+  registarPagamento: (slug: string) => Promise<void>;
+  alterarContacto: (slug: string, c: { nome: string; telefone: string }) => Promise<void>;
+  ficha: (slug: string) => Promise<Ficha>;
+  adicionarNota: (slug: string, texto: string) => Promise<void>;
   redefinir?: (slug: string) => Promise<string>;
 };
 
@@ -51,6 +68,11 @@ const remoteBackend: Backend = {
   criar: (n) => api("/api/admin/lojas", "POST", n),
   alternar: async (slug, ativo) => void (await api(`/api/admin/lojas/${slug}`, "PATCH", { ativo })),
   alterarPlano: async (slug, m) => void (await api(`/api/admin/lojas/${slug}`, "PATCH", m)),
+  alterarAssinatura: async (slug, assinatura) => void (await api(`/api/admin/lojas/${slug}`, "PATCH", { assinatura })),
+  registarPagamento: async (slug) => void (await api(`/api/admin/lojas/${slug}`, "PATCH", { registarPagamento: true })),
+  alterarContacto: async (slug, contacto) => void (await api(`/api/admin/lojas/${slug}`, "PATCH", { contacto })),
+  ficha: (slug) => api<Ficha>(`/api/admin/lojas/${slug}`, "GET"),
+  adicionarNota: async (slug, texto) => void (await api(`/api/admin/lojas/${slug}/notas`, "POST", { texto })),
   redefinir: async (slug) => (await api<{ senhaTemporaria: string }>(`/api/admin/lojas/${slug}`, "PATCH", { resetSenha: true })).senhaTemporaria,
 };
 
@@ -68,6 +90,11 @@ const localBackend: Backend = {
     if (m.limiteGarcons !== undefined && (!Number.isFinite(m.limiteGarcons) || m.limiteGarcons < 0 || m.limiteGarcons > 200)) throw new Error("O limite de garçons deve estar entre 0 e 200.");
     if (slug !== "demo") setPlanoLocal(slug, m);
   },
+  alterarAssinatura: async (slug, e) => void (slug !== "demo" && setAssinaturaLocal(slug, e)),
+  registarPagamento: async (slug) => void registarPagamentoLocal(slug),
+  alterarContacto: async (slug, c) => setContactoLocal(slug, c),
+  ficha: async (slug) => fichaLocal(slug),
+  adicionarNota: async (slug, texto) => void adicionarNotaLocal(slug, texto),
 };
 
 function Login({ onDone }: { onDone: () => void }) {
@@ -101,7 +128,20 @@ function Login({ onDone }: { onDone: () => void }) {
   );
 }
 
+/* ---------------------------------------------------------------- campos da assinatura (nova loja e ficha) */
+
+type CamposAss = { inicio: string; dia: string; vence: string; valor: string; ciclo: Ciclo };
+
+/** Converte os campos do formulário no que a API espera. Devolve texto de erro se algo estiver mal. */
+function paraEntrada(c: CamposAss): EntradaAssinatura | string {
+  const valor = parseValor(c.valor);
+  if (Number.isNaN(valor)) return "Valor inválido. Use por exemplo 29,90.";
+  const dia = c.dia.trim() === "" ? null : Number(c.dia);
+  return { inicio: c.inicio || null, dia, vence: c.vence || null, valor, ciclo: c.ciclo };
+}
+
 function NovaLoja({ backend, onClose, onCriada }: { backend: Backend; onClose: () => void; onCriada: (c: Criada) => void }) {
+  const hoje = hojeISO();
   const [nome, setNome] = useState("");
   const [slug, setSlug] = useState("");
   const [slugManual, setSlugManual] = useState(false);
@@ -109,18 +149,30 @@ function NovaLoja({ backend, onClose, onCriada }: { backend: Backend; onClose: (
   const [plano, setPlano] = useState<PlanoId>("mesa");
   const [mesas, setMesas] = useState("5");
   const [email, setEmail] = useState("");
+  const [ass, setAss] = useState<CamposAss>({ inicio: hoje, dia: "", vence: proximoVencimento(hoje, "mensal"), valor: "", ciclo: "mensal" });
+  const [venceManual, setVenceManual] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
   const slugErr = /já existe/i.test(err);
   const comMesa = PLANOS[plano].modulos.includes("mesa");
 
+  // o próximo vencimento acompanha a data e o ciclo, até o administrador o editar à mão
+  const mudaAss = (p: Partial<CamposAss>) =>
+    setAss((a) => {
+      const n = { ...a, ...p };
+      if (!venceManual && n.inicio && (p.inicio !== undefined || p.ciclo !== undefined)) n.vence = proximoVencimento(n.inicio, n.ciclo, n.dia ? Number(n.dia) : null);
+      return n;
+    });
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setBusy(true);
     setErr("");
+    const entrada = paraEntrada(ass);
+    if (typeof entrada === "string") return setErr(entrada);
+    setBusy(true);
     try {
-      const r = await backend.criar({ nome, slug, moeda, mesas: Number(mesas), emailDono: email, plano });
+      const r = await backend.criar({ nome, slug, moeda, mesas: Number(mesas), emailDono: email, plano, assinatura: entrada });
       onCriada({ ...r, nome, email: email.trim() || undefined });
     } catch (e) {
       setErr((e as Error).message);
@@ -165,6 +217,35 @@ function NovaLoja({ backend, onClose, onCriada }: { backend: Backend; onClose: (
             </div>
           )}
         </div>
+
+        <fieldset className="stack" style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 14, margin: 0 }}>
+          <legend style={{ padding: "0 6px", fontWeight: 600 }}>Assinatura (opcional)</legend>
+          <div className="row" style={{ alignItems: "flex-start" }}>
+            <div className="field grow">
+              <label htmlFor="li">Assinou em</label>
+              <input id="li" className="input" type="date" value={ass.inicio} onChange={(e) => mudaAss({ inicio: e.target.value })} />
+            </div>
+            <div className="field grow">
+              <label htmlFor="lc">Ciclo</label>
+              <select id="lc" className="select" value={ass.ciclo} onChange={(e) => mudaAss({ ciclo: e.target.value as Ciclo })}>
+                <option value="mensal">Mensal</option>
+                <option value="anual">Anual</option>
+              </select>
+            </div>
+          </div>
+          <div className="row" style={{ alignItems: "flex-start" }}>
+            <div className="field grow">
+              <label htmlFor="lv">Próximo vencimento</label>
+              <input id="lv" className="input" type="date" value={ass.vence} onChange={(e) => { setVenceManual(true); setAss({ ...ass, vence: e.target.value }); }} />
+            </div>
+            <div className="field grow">
+              <label htmlFor="lval">Valor ({moeda === "EUR" ? "€" : "R$"})</label>
+              <input id="lval" className="input" inputMode="decimal" placeholder="29,90" value={ass.valor} onChange={(e) => setAss({ ...ass, valor: e.target.value })} />
+            </div>
+          </div>
+          <span className="hint">Até haver cobrança automática, estas datas são preenchidas à mão. Dá para mudar na ficha da loja.</span>
+        </fieldset>
+
         {backend.local ? (
           <div className="alert info small">Modo local: o login do dono é simulado (qualquer e-mail e senha entram). Com o Supabase configurado, aqui criamos o acesso real do dono.</div>
         ) : (
@@ -245,6 +326,261 @@ function PlanoLimites({ loja, onClose, onSalvar }: { loja: Loja; onClose: () => 
   );
 }
 
+/* ---------------------------------------------------------------- situação da assinatura */
+
+const SIT_BADGE: Record<Situacao, string> = { sem: "", ok: "ok", breve: "warn", atraso: "bad" };
+
+function Vencimento({ loja, hoje }: { loja: Loja; hoje: string }) {
+  const s = situacao(loja.assinatura_vence, hoje);
+  if (s === "sem") return <span className="muted">—</span>;
+  return (
+    <div className="stack" style={{ gap: 4, alignItems: "flex-start" }}>
+      <span style={{ fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>{formatData(loja.assinatura_vence, loja.moeda)}</span>
+      <span className={`badge ${SIT_BADGE[s]}`}>{textoVencimento(loja.assinatura_vence, hoje)}</span>
+    </div>
+  );
+}
+
+/** Texto legível de um evento do histórico. */
+function descreveEvento(e: EventoLoja, moeda: string): string {
+  const d = e.detalhe as Record<string, { de?: unknown; para?: unknown } | unknown>;
+  const par = (k: string, f: (v: unknown) => string) => {
+    const x = d[k] as { de?: unknown; para?: unknown } | undefined;
+    return x ? `${f(x.de)} → ${f(x.para)}` : "";
+  };
+  const txt = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : String(v));
+  const data = (v: unknown) => formatData(typeof v === "string" ? v : null, moeda);
+  switch (e.evento) {
+    case "criada": return `Loja criada no plano ${PLANOS[(d.plano as PlanoId)]?.nome ?? txt(d.plano)}.`;
+    case "suspensa": return "Loja suspensa.";
+    case "reativada": return "Loja reativada.";
+    case "nova_senha_dono": return "Nova senha temporária gerada para o dono.";
+    case "contacto": return `Contacto atualizado (${((d.atualizado as string[]) ?? []).join(", ")}).`;
+    case "pagamento": return `Pagamento registado. Vencimento: ${data(d.vence_de)} → ${data(d.vence_para)}.`;
+    case "plano_ou_limites": {
+      const p = [
+        d.plano ? `Plano: ${par("plano", (v) => PLANOS[v as PlanoId]?.nome ?? txt(v))}` : "",
+        d.limite_mesas ? `Mesas: ${par("limite_mesas", txt)}` : "",
+        d.limite_garcons ? `Garçons: ${par("limite_garcons", txt)}` : "",
+      ].filter(Boolean);
+      return p.join(" · ");
+    }
+    case "assinatura": {
+      const p = [
+        d.inicio ? `Assinou em: ${par("inicio", data)}` : "",
+        d.vence ? `Próximo vencimento: ${par("vence", data)}` : "",
+        d.dia ? `Dia do vencimento: ${par("dia", txt)}` : "",
+        d.valor ? `Valor: ${par("valor", (v) => formatValor(typeof v === "number" ? v : null, moeda))}` : "",
+        d.ciclo ? `Ciclo: ${par("ciclo", txt)}` : "",
+      ].filter(Boolean);
+      return p.join(" · ");
+    }
+    default: return e.evento;
+  }
+}
+
+const quando = (iso: string, moeda: string) =>
+  new Date(iso).toLocaleString(moeda === "EUR" ? "pt-PT" : "pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+/* ---------------------------------------------------------------- ficha da loja */
+
+function FichaLoja({ loja, backend, hoje, onClose, onMudou }: { loja: Loja; backend: Backend; hoje: string; onClose: () => void; onMudou: () => Promise<void> }) {
+  const toast = useToast();
+  const [ficha, setFicha] = useState<Ficha | null>(null);
+  const [erroFicha, setErroFicha] = useState("");
+  const [ass, setAss] = useState<CamposAss>({
+    inicio: loja.assinatura_inicio ?? "", dia: loja.assinatura_dia ? String(loja.assinatura_dia) : "", vence: loja.assinatura_vence ?? "",
+    valor: valorParaCampo(loja.assinatura_valor), ciclo: loja.assinatura_ciclo,
+  });
+  // Depois de gravar (ou de registar um pagamento) o formulário acompanha a loja. Sem isto, o campo do
+  // vencimento ficava com a data antiga e um novo "Salvar" desfazia o pagamento.
+  useEffect(() => {
+    setAss({
+      inicio: loja.assinatura_inicio ?? "", dia: loja.assinatura_dia ? String(loja.assinatura_dia) : "", vence: loja.assinatura_vence ?? "",
+      valor: valorParaCampo(loja.assinatura_valor), ciclo: loja.assinatura_ciclo,
+    });
+  }, [loja.assinatura_inicio, loja.assinatura_dia, loja.assinatura_vence, loja.assinatura_valor, loja.assinatura_ciclo]);
+  const [contacto, setContacto] = useState({ nome: loja.contacto_nome ?? "", telefone: loja.contacto_telefone ?? "" });
+  const [nota, setNota] = useState("");
+  const [erro, setErro] = useState("");
+  const [confirmaPag, setConfirmaPag] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const demo = loja.slug === "demo";
+
+  const carregarFicha = useCallback(async () => {
+    try {
+      setFicha(await backend.ficha(loja.slug));
+      setErroFicha("");
+    } catch (e) {
+      setErroFicha((e as Error).message);
+    }
+  }, [backend, loja.slug]);
+  useEffect(() => void carregarFicha(), [carregarFicha]);
+
+  const executa = async (f: () => Promise<void>, ok: string) => {
+    setBusy(true);
+    setErro("");
+    try {
+      await f();
+      toast.show(ok);
+      await onMudou();
+      await carregarFicha();
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+    setBusy(false);
+  };
+
+  const salvarAss = (e: FormEvent) => {
+    e.preventDefault();
+    const entrada = paraEntrada(ass);
+    if (typeof entrada === "string") return setErro(entrada);
+    void executa(() => backend.alterarAssinatura(loja.slug, entrada), "Assinatura atualizada");
+  };
+
+  const s = situacao(loja.assinatura_vence, hoje);
+  const novoVence = loja.assinatura_vence ? proximoVencimento(loja.assinatura_vence, loja.assinatura_ciclo, loja.assinatura_dia) : null;
+  const atraso = diasAtraso(loja.assinatura_vence, hoje);
+
+  return (
+    <Modal title={loja.nome} onClose={onClose} largo>
+      <div className="row wrap" style={{ gap: 8 }}>
+        <span className="badge brand">{PLANOS[loja.plano]?.nome ?? loja.plano}</span>
+        <span className={`badge ${loja.ativo ? "ok" : "bad"}`}>{loja.ativo ? "Ativa" : "Suspensa"}</span>
+        {s !== "sem" && <span className={`badge ${SIT_BADGE[s]}`}>{textoVencimento(loja.assinatura_vence, hoje)}</span>}
+        <code>/l/{loja.slug}</code>
+      </div>
+      <p className="small muted">
+        Criada em {loja.criado_em ? formatData(loja.criado_em.slice(0, 10), loja.moeda) : "—"}
+        {loja.donos.length > 0 && <> · Dono: {loja.donos.join(", ")}</>}
+      </p>
+      {demo && <div className="alert info small">A loja de demonstração não tem assinatura.</div>}
+      {erro && <div className="alert bad" role="alert">{erro}</div>}
+
+      <section className="stack" aria-label="Assinatura">
+        <h3>Assinatura</h3>
+        <form className="stack" onSubmit={salvarAss}>
+          <div className="row" style={{ alignItems: "flex-start" }}>
+            <div className="field grow">
+              <label htmlFor="fi">Assinou em</label>
+              <input id="fi" className="input" type="date" value={ass.inicio} onChange={(e) => setAss({ ...ass, inicio: e.target.value })} disabled={demo} />
+            </div>
+            <div className="field grow">
+              <label htmlFor="fd">Dia do vencimento</label>
+              <input id="fd" className="input" type="number" min={1} max={31} value={ass.dia} onChange={(e) => setAss({ ...ass, dia: e.target.value })} disabled={demo} />
+              <span className="hint">Vazio: usa o dia em que assinou.</span>
+            </div>
+            <div className="field grow">
+              <label htmlFor="fc">Ciclo</label>
+              <select id="fc" className="select" value={ass.ciclo} onChange={(e) => setAss({ ...ass, ciclo: e.target.value as Ciclo })} disabled={demo}>
+                <option value="mensal">Mensal</option>
+                <option value="anual">Anual</option>
+              </select>
+            </div>
+          </div>
+          <div className="row" style={{ alignItems: "flex-start" }}>
+            <div className="field grow">
+              <label htmlFor="fv">Próximo vencimento</label>
+              <input id="fv" className="input" type="date" value={ass.vence} onChange={(e) => setAss({ ...ass, vence: e.target.value })} disabled={demo} />
+            </div>
+            <div className="field grow">
+              <label htmlFor="fval">Valor ({loja.moeda === "EUR" ? "€" : "R$"})</label>
+              <input id="fval" className="input" inputMode="decimal" placeholder="29,90" value={ass.valor} onChange={(e) => setAss({ ...ass, valor: e.target.value })} disabled={demo} />
+            </div>
+          </div>
+          <div className="row wrap">
+            <button className="btn primary" disabled={busy || demo}>Salvar assinatura</button>
+            {!confirmaPag ? (
+              <button type="button" className="btn" disabled={busy || demo || !loja.assinatura_vence} onClick={() => setConfirmaPag(true)}>Registar pagamento</button>
+            ) : (
+              <span className="row wrap" style={{ gap: 8 }} role="group" aria-label="Confirmar pagamento">
+                <span className="small">O vencimento passa de <b>{formatData(loja.assinatura_vence, loja.moeda)}</b> para <b>{formatData(novoVence, loja.moeda)}</b>.</span>
+                <button type="button" className="btn primary sm" disabled={busy} onClick={() => { setConfirmaPag(false); void executa(() => backend.registarPagamento(loja.slug), "Pagamento registado"); }}>Confirmar</button>
+                <button type="button" className="btn sm" onClick={() => setConfirmaPag(false)}>Cancelar</button>
+              </span>
+            )}
+          </div>
+          {!loja.assinatura_vence && !demo && <span className="hint">Defina o próximo vencimento para poder registar pagamentos.</span>}
+          {atraso > 0 && !confirmaPag && <span className="hint">Está {atraso} {atraso === 1 ? "dia" : "dias"} em atraso. Cada pagamento registado avança um ciclo ({loja.assinatura_ciclo === "anual" ? "um ano" : "um mês"}), mesmo que o vencimento continue no passado.</span>}
+          {loja.assinatura_valor !== null && <span className="hint">Valor atual: {formatValor(loja.assinatura_valor, loja.moeda)} ({loja.assinatura_ciclo}).</span>}
+        </form>
+      </section>
+
+      <section className="stack" aria-label="Contacto">
+        <h3>Contacto</h3>
+        <form
+          className="row wrap"
+          style={{ alignItems: "flex-end" }}
+          onSubmit={(e) => { e.preventDefault(); void executa(() => backend.alterarContacto(loja.slug, contacto), "Contacto atualizado"); }}
+        >
+          <div className="field grow">
+            <label htmlFor="cn">Nome</label>
+            <input id="cn" className="input" value={contacto.nome} maxLength={120} onChange={(e) => setContacto({ ...contacto, nome: e.target.value })} disabled={demo} />
+          </div>
+          <div className="field grow">
+            <label htmlFor="ct">Telefone ou WhatsApp</label>
+            <input id="ct" className="input" type="tel" value={contacto.telefone} maxLength={40} onChange={(e) => setContacto({ ...contacto, telefone: e.target.value })} disabled={demo} />
+          </div>
+          <button className="btn" disabled={busy || demo}>Salvar contacto</button>
+        </form>
+      </section>
+
+      <section className="stack" aria-label="Notas internas">
+        <h3>Notas internas</h3>
+        <p className="small muted">Só você vê estas notas. O dono da loja nunca as lê.</p>
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const t = nota;
+            void executa(async () => { await backend.adicionarNota(loja.slug, t); setNota(""); }, "Nota adicionada");
+          }}
+        >
+          <div className="field">
+            <label htmlFor="nt">Nova nota</label>
+            <textarea id="nt" className="textarea" value={nota} maxLength={2000} onChange={(e) => setNota(e.target.value)} placeholder="Ex.: pediu para ligar na segunda; paga por transferência." />
+          </div>
+          <div><button className="btn" disabled={busy || !nota.trim() || demo}>Adicionar nota</button></div>
+        </form>
+        {erroFicha ? <ErrorState title="Não foi possível carregar as notas e o histórico" hint={erroFicha} onRetry={() => void carregarFicha()} />
+          : !ficha ? <Skeleton h={40} />
+          : ficha.notas.length === 0 ? <p className="small muted">Sem notas.</p>
+          : (
+            <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 8 }}>
+              {ficha.notas.map((n) => (
+                <li key={n.id} className="card stack" style={{ gap: 4, padding: 12 }}>
+                  <span style={{ whiteSpace: "pre-wrap" }}>{n.texto}</span>
+                  <span className="small muted">{n.autor ?? "—"} · {quando(n.criado_em, loja.moeda)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+      </section>
+
+      <section className="stack" aria-label="Histórico">
+        <h3>Histórico</h3>
+        <p className="small muted">Quem mudou o quê. Não se altera nem se apaga.</p>
+        {!ficha ? null : ficha.historico.length === 0 ? <p className="small muted">Sem alterações registadas.</p> : (
+          <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 6 }}>
+            {ficha.historico.map((e) => (
+              <li key={e.id} className="small">
+                <span className="muted">{quando(e.criado_em, loja.moeda)} · {e.autor ?? "—"}</span><br />
+                {descreveEvento(e, loja.moeda)}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {toast.node}
+    </Modal>
+  );
+}
+
+/* ---------------------------------------------------------------- painel */
+
+type FiltroSit = "todas" | "ok" | "breve" | "atraso" | "sem" | "suspensa";
+type Ordem = "vence" | "nome" | "recentes";
+
 function Painel({ email, onSair, backend }: { email: string; onSair?: () => void; backend: Backend }) {
   const [lojas, setLojas] = useState<Loja[] | null>(null);
   const [erro, setErro] = useState("");
@@ -253,7 +589,13 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
   const [reset, setReset] = useState<{ nome: string; senha: string } | null>(null);
   const [suspender, setSuspender] = useState<Loja | null>(null);
   const [limite, setLimite] = useState<Loja | null>(null);
+  const [fichaSlug, setFichaSlug] = useState<string | null>(null);
+  const [fPlano, setFPlano] = useState<"todos" | PlanoId>("todos");
+  const [fSit, setFSit] = useState<FiltroSit>("todas");
+  const [ordem, setOrdem] = useState<Ordem>("vence");
+  const [busca, setBusca] = useState("");
   const toast = useToast();
+  const hoje = useMemo(() => hojeISO(), []);
 
   const carregar = useCallback(async () => {
     try {
@@ -288,6 +630,46 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
     }
   };
 
+  // A loja de demonstração aparece na lista mas não conta como cliente.
+  const clientes = (lojas ?? []).filter((l) => l.slug !== "demo");
+  const conta = {
+    ativas: clientes.filter((l) => l.ativo).length,
+    breve: clientes.filter((l) => situacao(l.assinatura_vence, hoje) === "breve").length,
+    atraso: clientes.filter((l) => situacao(l.assinatura_vence, hoje) === "atraso").length,
+    sem: clientes.filter((l) => situacao(l.assinatura_vence, hoje) === "sem").length,
+  };
+
+  const visiveis = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    const lista = (lojas ?? []).filter((l) => {
+      if (fPlano !== "todos" && l.plano !== fPlano) return false;
+      if (fSit === "suspensa" ? l.ativo : fSit !== "todas" && situacao(l.assinatura_vence, hoje) !== fSit) return false;
+      if (q && !`${l.nome} ${l.slug} ${l.donos.join(" ")} ${l.contacto_nome ?? ""}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const dias = (l: Loja) => (l.assinatura_vence ? diasEntre(hoje, l.assinatura_vence) : Number.POSITIVE_INFINITY);
+    return [...lista].sort((a, b) =>
+      ordem === "nome" ? a.nome.localeCompare(b.nome)
+        : ordem === "recentes" ? (b.criado_em || "").localeCompare(a.criado_em || "")
+        : dias(a) === dias(b) ? a.nome.localeCompare(b.nome) : dias(a) - dias(b),
+    );
+  }, [lojas, fPlano, fSit, ordem, busca, hoje]);
+
+  const ficha = fichaSlug ? (lojas ?? []).find((l) => l.slug === fichaSlug) ?? null : null;
+
+  const Contador = ({ f, n, rotulo, tom }: { f: FiltroSit; n: number; rotulo: string; tom?: string }) => (
+    <button
+      type="button"
+      className="card stack"
+      style={{ gap: 2, alignItems: "flex-start", textAlign: "left", cursor: "pointer", outline: fSit === f ? "2px solid var(--brand)" : undefined }}
+      aria-pressed={fSit === f}
+      onClick={() => setFSit(fSit === f ? "todas" : f)}
+    >
+      <span className="small muted">{rotulo}</span>
+      <b style={{ fontSize: "1.6rem", fontVariantNumeric: "tabular-nums", color: tom }}>{n}</b>
+    </button>
+  );
+
   return (
     <>
       <div className="topbar no-print">
@@ -313,60 +695,103 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
         ) : lojas.length === 0 ? (
           <div className="card"><EmptyState title="Ainda não há lojas." hint="Crie a primeira."><button className="btn primary" onClick={() => setNova(true)}><Plus className="icon" size={19} aria-hidden="true" />Nova loja</button></EmptyState></div>
         ) : (
-          <div className="card table-scroll">
-            <table className="data">
-              <thead><tr><th>Loja</th><th>Endereço</th><th>Dono</th><th>Moeda</th><th>Plano</th><th>Mesas</th><th>Garçons</th><th>Estado</th><th>Ações</th></tr></thead>
-              <tbody>
-                {lojas.map((l) => (
-                  <tr key={l.slug}>
-                    <td className="bold" data-label="Loja">{l.nome}</td>
-                    <td data-label="Endereço"><code>/l/{l.slug}</code></td>
-                    <td className="small" data-label="Dono">{backend.local ? <span className="muted">simulado</span> : l.donos.length ? l.donos.join(", ") : <span className="muted">sem dono</span>}</td>
-                    <td data-label="Moeda">{l.moeda === "BRL" ? "R$" : "€"}</td>
-                    <td data-label="Plano">
-                      <button
-                        className="btn sm ghost"
-                        onClick={() => setLimite(l)}
-                        aria-label={`Plano de ${l.nome}: ${PLANOS[l.plano]?.nome ?? l.plano}. Alterar`}
-                        disabled={l.slug === "demo"}
-                      >
-                        {PLANOS[l.plano]?.nome ?? l.plano}{l.slug !== "demo" && <Pencil className="icon" size={14} aria-hidden="true" />}
-                      </button>
-                    </td>
-                    <td data-label="Mesas">
-                      {temModuloEm(l.modulos, "mesa") ? (
+          <>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }} role="group" aria-label="Resumo das assinaturas">
+              <div className="card stack" style={{ gap: 2 }}><span className="small muted">Lojas ativas</span><b style={{ fontSize: "1.6rem", fontVariantNumeric: "tabular-nums" }}>{conta.ativas}</b></div>
+              <Contador f="breve" n={conta.breve} rotulo="Vencem em 7 dias" tom={conta.breve ? "var(--warn-fg)" : undefined} />
+              <Contador f="atraso" n={conta.atraso} rotulo="Em atraso" tom={conta.atraso ? "var(--danger-fg)" : undefined} />
+              <Contador f="sem" n={conta.sem} rotulo="Sem vencimento" />
+            </div>
+
+            <div className="row wrap" style={{ alignItems: "flex-end" }}>
+              <div className="field grow" style={{ minWidth: 180 }}>
+                <label htmlFor="fb">Procurar</label>
+                <input id="fb" className="input" type="search" placeholder="Nome, endereço ou e-mail" value={busca} onChange={(e) => setBusca(e.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="fp">Plano</label>
+                <select id="fp" className="select" value={fPlano} onChange={(e) => setFPlano(e.target.value as "todos" | PlanoId)}>
+                  <option value="todos">Todos</option>
+                  {PLANO_IDS.map((id) => <option key={id} value={id}>{PLANOS[id].nome}</option>)}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="fs">Situação</label>
+                <select id="fs" className="select" value={fSit} onChange={(e) => setFSit(e.target.value as FiltroSit)}>
+                  <option value="todas">Todas</option>
+                  <option value="ok">Em dia</option>
+                  <option value="breve">Vencem em 7 dias</option>
+                  <option value="atraso">Em atraso</option>
+                  <option value="sem">Sem vencimento</option>
+                  <option value="suspensa">Suspensas</option>
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="fo">Ordenar por</label>
+                <select id="fo" className="select" value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)}>
+                  <option value="vence">Vencimento mais próximo</option>
+                  <option value="nome">Nome</option>
+                  <option value="recentes">Mais recentes</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="card table-scroll">
+              <table className="data">
+                <thead><tr><th>Loja</th><th>Plano</th><th>Uso</th><th>Assinou em</th><th>Vence</th><th>Valor</th><th>Estado</th><th>Ações</th></tr></thead>
+                <tbody>
+                  {visiveis.map((l) => (
+                    <tr key={l.slug}>
+                      <td data-label="Loja">
+                        <button className="btn sm ghost bold" style={{ padding: 0, justifyContent: "flex-start" }} onClick={() => setFichaSlug(l.slug)} aria-label={`Abrir a ficha de ${l.nome}`}>{l.nome}</button>
+                        <div className="small"><code>/l/{l.slug}</code></div>
+                        <div className="small muted">{backend.local ? "dono simulado" : l.donos.length ? l.donos.join(", ") : "sem dono"}</div>
+                      </td>
+                      <td data-label="Plano">
                         <button
                           className="btn sm ghost"
-                          style={{ fontVariantNumeric: "tabular-nums", color: l.mesas_usadas >= l.limite_mesas ? "var(--warn-fg)" : undefined }}
                           onClick={() => setLimite(l)}
-                          aria-label={`Limite de mesas de ${l.nome}: ${l.mesas_usadas} de ${l.limite_mesas} em uso. Alterar`}
+                          aria-label={`Plano de ${l.nome}: ${PLANOS[l.plano]?.nome ?? l.plano}. Alterar`}
                           disabled={l.slug === "demo"}
                         >
-                          <b>{l.mesas_usadas}</b> / {l.limite_mesas}{l.slug !== "demo" && <Pencil className="icon" size={14} aria-hidden="true" />}
+                          {PLANOS[l.plano]?.nome ?? l.plano}{l.slug !== "demo" && <Pencil className="icon" size={14} aria-hidden="true" />}
                         </button>
-                      ) : <span className="muted">—</span>}
-                    </td>
-                    <td data-label="Garçons" style={{ fontVariantNumeric: "tabular-nums", color: temModuloEm(l.modulos, "mesa") && l.garcons_usados >= l.limite_garcons ? "var(--warn-fg)" : undefined }}>
-                      {temModuloEm(l.modulos, "mesa") ? <><b>{l.garcons_usados}</b> / {l.limite_garcons}</> : <span className="muted">—</span>}
-                    </td>
-                    <td data-label="Estado">
-                      <span className={`badge ${l.ativo ? "ok" : "bad"}`}>{l.ativo ? <Check size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}{l.ativo ? "Ativa" : "Suspensa"}</span>
-                    </td>
-                    <td data-label="">
-                      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(130px, 1fr))", gap: 8, minWidth: 290 }}>
-                        <Link className="btn sm" href={`/l/${l.slug}/dono`} target="_blank">Painel do dono<ExternalLink className="icon" size={15} aria-hidden="true" /></Link>
-                        <button className="btn sm" onClick={() => copiar(`${origin}/l/${l.slug}`)}><Copy className="icon" size={15} aria-hidden="true" />Copiar link</button>
-                        {backend.redefinir && l.donos.length > 0 ? <button className="btn sm" onClick={() => redefinir(l)}><KeyRound className="icon" size={15} aria-hidden="true" />Nova senha</button> : <span />}
-                        {l.slug === "demo" ? <span /> : l.ativo
-                          ? <button className="btn sm solid-danger" onClick={() => setSuspender(l)}><Pause className="icon" size={15} aria-hidden="true" />Suspender</button>
-                          : <button className="btn sm" onClick={() => mudarEstado(l, true)}><Play className="icon" size={15} aria-hidden="true" />Reativar</button>}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      </td>
+                      <td className="small" data-label="Uso" style={{ fontVariantNumeric: "tabular-nums" }}>
+                        {temModuloEm(l.modulos, "mesa") ? (
+                          <>
+                            <div style={{ color: l.mesas_usadas >= l.limite_mesas ? "var(--warn-fg)" : undefined }}>Mesas <b>{l.mesas_usadas}</b> / {l.limite_mesas}</div>
+                            <div style={{ color: l.garcons_usados >= l.limite_garcons ? "var(--warn-fg)" : undefined }}>Garçons <b>{l.garcons_usados}</b> / {l.limite_garcons}</div>
+                          </>
+                        ) : <span className="muted">—</span>}
+                      </td>
+                      <td data-label="Assinou em" style={{ fontVariantNumeric: "tabular-nums" }}>{formatData(l.assinatura_inicio, l.moeda)}</td>
+                      <td data-label="Vence"><Vencimento loja={l} hoje={hoje} /></td>
+                      <td data-label="Valor" style={{ fontVariantNumeric: "tabular-nums" }}>
+                        {formatValor(l.assinatura_valor, l.moeda)}
+                        {l.assinatura_valor !== null && l.assinatura_ciclo === "anual" && <div className="small muted">por ano</div>}
+                      </td>
+                      <td data-label="Estado">
+                        <span className={`badge ${l.ativo ? "ok" : "bad"}`}>{l.ativo ? <Check size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}{l.ativo ? "Ativa" : "Suspensa"}</span>
+                      </td>
+                      <td data-label="">
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(130px, 1fr))", gap: 8, minWidth: 290 }}>
+                          <button className="btn sm primary" onClick={() => setFichaSlug(l.slug)}>Ficha</button>
+                          <Link className="btn sm" href={`/l/${l.slug}/dono`} target="_blank">Painel do dono<ExternalLink className="icon" size={15} aria-hidden="true" /></Link>
+                          <button className="btn sm" onClick={() => copiar(`${origin}/l/${l.slug}`)}><Copy className="icon" size={15} aria-hidden="true" />Copiar link</button>
+                          {backend.redefinir && l.donos.length > 0 ? <button className="btn sm" onClick={() => redefinir(l)}><KeyRound className="icon" size={15} aria-hidden="true" />Nova senha</button> : <span />}
+                          {l.slug === "demo" ? <span /> : l.ativo
+                            ? <button className="btn sm solid-danger" onClick={() => setSuspender(l)}><Pause className="icon" size={15} aria-hidden="true" />Suspender</button>
+                            : <button className="btn sm" onClick={() => mudarEstado(l, true)}><Play className="icon" size={15} aria-hidden="true" />Reativar</button>}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {visiveis.length === 0 && <tr><td colSpan={8}><EmptyState title="Nenhuma loja com estes filtros." hint="Mude o plano, a situação ou a pesquisa." /></td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </main>
 
@@ -377,6 +802,8 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
           onCriada={(c) => { setNova(false); setCriada(c); void carregar(); }}
         />
       )}
+
+      {ficha && <FichaLoja loja={ficha} backend={backend} hoje={hoje} onClose={() => setFichaSlug(null)} onMudou={carregar} />}
 
       {limite && (
         <PlanoLimites
