@@ -4,7 +4,8 @@ import { usePathname } from "next/navigation";
 import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
 import { getRole, Role, setRole, useDB } from "@/lib/store";
 import { getSupabase, REMOTE } from "@/lib/supabase";
-import { useLoja } from "@/components/loja";
+import { ModuloIndisponivel, useLoja } from "@/components/loja";
+import { temModuloEm, type Modulo } from "@/lib/planos";
 import { BotaoSenha, SenhaObrigatoria } from "@/components/senha";
 import { ChefHat, ChevronLeft, LayoutGrid, LogOut, Menu as MenuIcon, PackageX, X, type LucideIcon } from "lucide-react";
 import { initials } from "@/lib/utils";
@@ -132,16 +133,19 @@ function SimulatedLogin({ area, base, onEnter }: { area: Role; base: string; onE
 /* ---------- Portão por papel ---------- */
 
 export function RoleGate({
-  allow, area, nav, children, tablet,
+  allow, area, nav, children, tablet, exigir,
 }: {
   allow: Role[];
   area: Role;
-  nav: { href: string; label: string; icon?: string }[];
+  /** `modulo`: o item só aparece se a loja tiver esse módulo contratado. */
+  nav: { href: string; label: string; icon?: string; modulo?: Modulo }[];
   children: ReactNode;
   /** Garçom: alvos de toque de 56 px e cabeçalho mais alto. */
   tablet?: boolean;
+  /** Áreas (por prefixo de rota, a partir de /l/<slug>) que só abrem com o módulo contratado. */
+  exigir?: { prefixo: string; modulo: Modulo }[];
 }) {
-  const { base, slug } = useLoja();
+  const { base, slug, modulos } = useLoja();
   const db = useDB();
   const path = usePathname();
   const real = useAuth(slug);
@@ -194,8 +198,15 @@ export function RoleGate({
     );
   }
 
+  if (modulos === null) return null; // ainda a carregar o plano da loja
+
+  // Só mostra o que o plano da loja inclui. (A regra a sério está no servidor; isto evita becos sem saída.)
+  const navDoPlano = nav.filter((n) => !n.modulo || temModuloEm(modulos, n.modulo));
+  const exigido = exigir?.find((e) => path === `${base}${e.prefixo}` || path.startsWith(`${base}${e.prefixo}/`));
+  const bloqueado = exigido && !temModuloEm(modulos, exigido.modulo) ? exigido.modulo : null;
+
   // Na área do garçom, o dono (e o administrador) ganha um atalho para o painel de gestão; o garçom não o vê
-  const navFinal = area === "garcom" && (role === "dono" || role === "admin") ? [...nav, { href: "/dono", label: "Painel do dono ↗" }] : nav;
+  const navFinal = area === "garcom" && (role === "dono" || role === "admin") ? [...navDoPlano, { href: "/dono", label: "Painel do dono ↗" }] : navDoPlano;
   const prefixed = navFinal.map((n) => ({ ...n, href: `${base}${n.href}` }));
   const isOn = (href: string) => path === href || (href === `${base}/garcom` && path.startsWith(`${base}/garcom/mesa`));
 
@@ -227,7 +238,7 @@ export function RoleGate({
           </div>
         </div>
       </div>
-      {children}
+      {bloqueado ? <ModuloIndisponivel modulo={bloqueado} /> : children}
     </div>
   );
 }

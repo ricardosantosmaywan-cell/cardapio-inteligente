@@ -8,6 +8,7 @@ export default function GarcomLayout({ children }: { children: React.ReactNode }
         tablet
         allow={["garcom", "dono"]}
         area="garcom"
+        exigir={[{ prefixo: "/garcom", modulo: "mesa" }]}
         nav={[
           { href: "/garcom", label: "Mesas", icon: "mesas" },
           { href: "/garcom/faltas", label: "Produtos em falta", icon: "faltas" },

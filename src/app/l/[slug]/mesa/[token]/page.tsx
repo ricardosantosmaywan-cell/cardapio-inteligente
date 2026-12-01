@@ -5,7 +5,7 @@ import { Ban, Bell, Check, Clock, Eye, Lock, Minus, Plus, Receipt, ShoppingBag, 
 import { useDB, useTick, type CartLine } from "@/lib/store";
 import { useMesa } from "@/lib/mesa";
 import { ClientOnly, EmptyState, ProductThumb, Thumb, useToast } from "@/components/ui";
-import { useLoja } from "@/components/loja";
+import { RequerModulo, useLoja } from "@/components/loja";
 import { hhmm, ago, initials, itemDelivered, money, offerLive, orderTotal } from "@/lib/utils";
 
 const STATUS_LABEL = { enviado: "Enviado", visto: "Visto pelo garçom", entregue: "Entregue" } as const;
@@ -412,7 +412,9 @@ function Customer() {
 export default function Page() {
   return (
     <ClientOnly>
-      <Customer />
+      <RequerModulo modulo="mesa" publico>
+        <Customer />
+      </RequerModulo>
     </ClientOnly>
   );
 }

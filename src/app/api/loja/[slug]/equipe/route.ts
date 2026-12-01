@@ -1,4 +1,5 @@
 import { acharUserPorEmail, json, naoAutorizado, requireDonoOuAdmin, seguro, tempPassword } from "@/lib/server-admin";
+import { temModuloEm } from "@/lib/planos";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: { slug: string } };
@@ -31,6 +32,15 @@ export const POST = (req: Request, ctx: Ctx) =>
     const b = (await req.json().catch(() => null)) as { email?: string } | null;
     const email = b?.email?.trim().toLowerCase() ?? "";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ erro: "Informe um e-mail válido." }, 400);
+
+    // plano e limite de garçons: confere antes de criar qualquer conta (o banco também recusa, como rede de segurança)
+    const { data: loja } = await sb.from("lojas").select("modulos,limite_garcons").eq("slug", slug).maybeSingle();
+    if (!loja) return json({ erro: "Loja não encontrada." }, 404);
+    if (!temModuloEm(loja.modulos, "mesa")) return json({ erro: "O plano desta loja não inclui garçons (módulo Mesa)." }, 403);
+    const { count: garcons } = await sb.from("membros").select("user_id", { count: "exact", head: true }).eq("loja", slug).eq("papel", "garcom");
+    if ((garcons ?? 0) >= loja.limite_garcons) {
+      return json({ erro: `Limite de garçons do plano atingido (${loja.limite_garcons}). Peça ao administrador para liberar mais.` }, 409);
+    }
 
     let userId: string | undefined;
     let senhaTemporaria: string | undefined;

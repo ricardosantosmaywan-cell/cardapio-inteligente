@@ -1,4 +1,5 @@
 import { json, naoAutorizado, requireSuperAdmin, seguro, tempPassword } from "@/lib/server-admin";
+import { isPlanoId, PLANOS } from "@/lib/planos";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,7 @@ async function alterar(req: Request, { params }: { params: { slug: string } }) {
   const ctx = await requireSuperAdmin(req);
   if (!ctx) return naoAutorizado();
   const { sb } = ctx;
-  const b = (await req.json().catch(() => null)) as { ativo?: boolean; resetSenha?: boolean; limiteMesas?: number } | null;
+  const b = (await req.json().catch(() => null)) as { ativo?: boolean; resetSenha?: boolean; limiteMesas?: number; limiteGarcons?: number; plano?: string } | null;
 
   if (typeof b?.ativo === "boolean") {
     const { error } = await sb.from("lojas").update({ ativo: b.ativo }).eq("slug", params.slug);
@@ -16,12 +17,27 @@ async function alterar(req: Request, { params }: { params: { slug: string } }) {
     return json({ ok: true });
   }
 
-  if (b?.limiteMesas !== undefined) {
-    const n = Math.floor(Number(b.limiteMesas));
-    if (!Number.isFinite(n) || n < 1 || n > 500) return json({ erro: "O limite de mesas deve estar entre 1 e 500." }, 400);
-    const { error } = await sb.from("lojas").update({ limite_mesas: n }).eq("slug", params.slug);
+  // plano e limites: mudar o plano troca os módulos da loja; os dados dela nunca são apagados
+  if (b?.plano !== undefined || b?.limiteMesas !== undefined || b?.limiteGarcons !== undefined) {
+    const mudar: Record<string, unknown> = {};
+    if (b.plano !== undefined) {
+      if (!isPlanoId(b.plano)) return json({ erro: "Plano inválido." }, 400);
+      mudar.plano = b.plano;
+      mudar.modulos = PLANOS[b.plano].modulos;
+    }
+    if (b.limiteMesas !== undefined) {
+      const n = Math.floor(Number(b.limiteMesas));
+      if (!Number.isFinite(n) || n < 1 || n > 500) return json({ erro: "O limite de mesas deve estar entre 1 e 500." }, 400);
+      mudar.limite_mesas = n;
+    }
+    if (b.limiteGarcons !== undefined) {
+      const n = Math.floor(Number(b.limiteGarcons));
+      if (!Number.isFinite(n) || n < 0 || n > 200) return json({ erro: "O limite de garçons deve estar entre 0 e 200." }, 400);
+      mudar.limite_garcons = n;
+    }
+    const { error } = await sb.from("lojas").update(mudar).eq("slug", params.slug);
     if (error) return json({ erro: error.message }, 500);
-    return json({ ok: true, limiteMesas: n });
+    return json({ ok: true, ...mudar });
   }
 
   if (b?.resetSenha) {
