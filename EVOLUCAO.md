@@ -112,7 +112,7 @@ A ordem em que vamos construir. Marcar `[x]` quando o passo estiver feito **e ve
 
 **Fase 1: fundações**
 - [x] 4. 1.1 Plano e módulos por loja (feito na branch `fase-1-1-planos`, em pull request)
-- [ ] 5. 1.8 Lista de lojas com datas da assinatura
+- [x] 5. 1.8 Lista de lojas com datas da assinatura (feito na branch `fase-1-8-lista-lojas`, em pull request)
 - [ ] 6. 1.2 Fotos no armazenamento de imagens
 - [ ] 7. 1.3 Perfil da loja
 - [ ] 8. 1.4 Produto com opções e alergénios
@@ -143,7 +143,7 @@ Tamanhos relativos: P pequeno, M médio, G grande. Documento detalhado (com fich
 - [ ] 1.5 Preço com opções calculado no servidor (M)
 - [ ] 1.6 Privacidade e termos (P)
 - [ ] 1.7 Nova entrada da loja (P)
-- [ ] 1.8 Lista de lojas no `/admin` com data da assinatura, dia do vencimento, próximo vencimento, valor e dias em atraso (preenchidos à mão até haver Stripe); filtros, destaque de quem vence em 7 dias; ficha da loja com notas e histórico (M)
+- [x] 1.8 Lista de lojas no `/admin` com data da assinatura, dia do vencimento, próximo vencimento, valor e dias em atraso (preenchidos à mão até haver Stripe); filtros, destaque de quem vence em 7 dias; ficha da loja com contacto, notas e histórico (M). Feito, ver Registo de alterações.
 
 ### Fase 2 · Plano 1 (WhatsApp)
 - [ ] 2.1 Cabeçalho e faixa de estado (P)
@@ -216,8 +216,8 @@ Tamanhos relativos: P pequeno, M médio, G grande. Documento detalhado (com fich
 | `clientes` | 3 | clientes da loja, com consentimento |
 | `pedidos`, `pedido_itens`, `pedido_eventos` | 3 | pedidos com preço congelado e histórico de estados |
 | `fichas` | 5 | dados cadastrais do lojista e aceite dos termos |
-| `lojas` (datas manuais) | 1 | assinatura_inicio, assinatura_vence, assinatura_valor, preenchidos à mão no `/admin` até haver Stripe |
-| `lojas_notas`, `lojas_historico` | 1 | notas internas do Ricardo e registo de quem mudou plano, datas, e-mail ou suspensão |
+| `lojas` (assinatura e contacto) | 1 | **feito**: assinatura_inicio, assinatura_dia, assinatura_vence, assinatura_valor, assinatura_ciclo, contacto_nome, contacto_telefone. Preenchidos à mão no `/admin` até haver Stripe. Colunas privadas: visitantes e donos não as leem |
+| `lojas_notas`, `lojas_historico` | 1 | **feito**: notas internas do Ricardo e registo de quem mudou plano, limites, datas, contacto ou estado. O histórico não se altera nem se apaga |
 | `assinaturas`, `faturas` | 5 | espelho do que o Stripe informa: data da assinatura, dia e próximo vencimento, último pagamento, valor, ciclo, tentativas falhadas, cortesia |
 
 Regra: preço, plano e disponibilidade são sempre conferidos no servidor.
@@ -228,7 +228,24 @@ Regra: preço, plano e disponibilidade são sempre conferidos no servidor.
 
 Formato: data, o que mudou, onde, e se houve SQL.
 
-### 2026-12-01 · Passo 1.1: plano e módulos por loja (branch `fase-1-1-planos`, em pull request)
+### 2026-12-01 · Passo 1.8: lista de lojas com a assinatura (branch `fase-1-8-lista-lojas`, em pull request)
+**Banco** (`supabase/migracao-assinaturas.sql`, aplicado no `appfood-teste`; correr depois de `migracao-planos.sql`)
+- `lojas` ganha `assinatura_inicio`, `assinatura_dia`, `assinatura_vence`, `assinatura_valor` (centavos), `assinatura_ciclo`, `contacto_nome` e `contacto_telefone`, com restrições (dia 1 a 31, valor não negativo, ciclo mensal ou anual).
+- Novas tabelas `lojas_notas` e `lojas_historico`, só legíveis pelo super admin. O histórico é imutável (gatilho), mas apaga-se junto com a loja.
+- **Correção de segurança:** a tabela `lojas` é de leitura pública (o cardápio precisa dela). Os testes mostraram que um visitante anónimo lia as colunas novas (valor da mensalidade e telefone do dono). O acesso passou a ser **por coluna**: visitantes e donos só leem `slug, nome, moeda, limite_mesas, limite_garcons, ativo, criado_em, plano, modulos, pais`. Colunas futuras ficam privadas por omissão. Verificado: `assinatura_valor`, `contacto_telefone` e `select=*` devolvem "permission denied" para anónimos.
+
+**Código**
+- `src/lib/assinatura.ts`: datas (`AAAA-MM-DD`, sem fuso), situação (sem vencimento, em dia, vence em 7 dias, em atraso), próximo vencimento mantendo o dia de cobrança (31 em fevereiro vira 28 ou 29 e volta ao 31), validação e formatação.
+- `/admin`: resumo (lojas ativas, vencem em 7 dias, em atraso, sem vencimento; os contadores filtram), filtros por plano, situação e pesquisa, ordenação por vencimento, colunas Assinou em, Vence, Valor e Uso (mesas e garçons).
+- **Ficha da loja** (clicar no nome ou em Ficha): editar a assinatura, **Registar pagamento** (avança um ciclo, com confirmação), contacto, notas internas (só o administrador) e histórico legível de quem mudou o quê.
+- Criar loja aceita as datas e o valor da assinatura. API: `PATCH /api/admin/lojas/[slug]` com `assinatura`, `registarPagamento`, `contacto`; `GET` da ficha; `POST .../notas`. Cada alteração de estado, plano, limites, assinatura, contacto, pagamento e nova senha grava no histórico (a senha nunca vai para lá).
+- Dois bugs apanhados pelos testes e corrigidos: (1) "Dia do vencimento" vazio não usava o dia em que assinou, como a ficha prometia; (2) depois de registar um pagamento o formulário mostrava o vencimento antigo, e um novo "Salvar" desfazia o pagamento.
+- Modo local: a mesma ficha, notas e histórico no navegador. Testes: `tests/assinatura.spec.ts` (9, lógica de datas) e `tests/lista-lojas.spec.ts` (4, lista, filtros e ficha). Total de 22 a passar.
+
+**Verificado com o Supabase real:** criar uma loja com datas, registar um pagamento (05/12/2026 para 05/01/2027, virando o ano) e adicionar uma nota; histórico e nota gravados com o e-mail do administrador. A loja de teste foi apagada (levou notas e histórico). A Maltafood não foi tocada.
+**Não verificado:** "Nova senha" e "Suspender" a gravar no histórico com Supabase real (só o código e o modo local); o ecrã com a lista longa (só 1 a 4 lojas).
+
+### 2026-12-01 · Passo 1.1: plano e módulos por loja (branch `fase-1-1-planos`, integrada na main pelo pull request #11)
 **Banco** (`supabase/migracao-planos.sql`, aplicado no `appfood-teste`; correr depois de `schema-multiloja.sql`)
 - `lojas` ganha `plano` (`whatsapp`, `delivery`, `mesa`, `completo`), `modulos text[]`, `limite_garcons` (padrão 2) e `pais` (`PT`/`BR`, já preenchido pela moeda). Lojas existentes ficam com plano `mesa` e módulo `{mesa}`: nada muda para elas.
 - `app_private.tem_modulo(loja, modulo)`. As funções do cliente à mesa (`entrar_mesa`, `estado_mesa`, e `validar_convidado`, que serve `enviar_pedido`, `chamar_garcom`, `pedir_conta` e `decidir_convidado`) passam a devolver `modulo_indisponivel` se a loja não tem o módulo `mesa`.

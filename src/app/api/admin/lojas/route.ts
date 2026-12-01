@@ -1,6 +1,7 @@
-import { adminClient, json, naoAutorizado, newToken, requireSuperAdmin, seguro, SLUG_RE, tempPassword } from "@/lib/server-admin";
+import { adminClient, json, naoAutorizado, newToken, registarHistorico, requireSuperAdmin, seguro, SLUG_RE, tempPassword } from "@/lib/server-admin";
 import { makeStoreSeed } from "@/lib/seed";
 import { isPlanoId, PLANOS } from "@/lib/planos";
+import { completaDia, validaAssinatura, type EntradaAssinatura } from "@/lib/assinatura";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,7 @@ async function listar(req: Request) {
   const ctx = await requireSuperAdmin(req);
   if (!ctx) return naoAutorizado();
   const { sb } = ctx;
-  const { data: lojas, error } = await sb.from("lojas").select("slug,nome,moeda,ativo,criado_em,limite_mesas,plano,modulos,limite_garcons,pais").order("criado_em", { ascending: false });
+  const { data: lojas, error } = await sb.from("lojas").select("slug,nome,moeda,ativo,criado_em,limite_mesas,plano,modulos,limite_garcons,pais,assinatura_inicio,assinatura_dia,assinatura_vence,assinatura_valor,assinatura_ciclo,contacto_nome,contacto_telefone").order("criado_em", { ascending: false });
   if (error) return json({ erro: error.message }, 500);
   const { data: todos } = await sb.from("membros").select("user_id,loja,papel");
   const membros = (todos ?? []).filter((m) => m.papel === "dono");
@@ -42,7 +43,7 @@ async function criar(req: Request) {
   if (!ctx) return naoAutorizado();
   const { sb } = ctx;
 
-  const b = (await req.json().catch(() => null)) as { nome?: string; slug?: string; moeda?: string; mesas?: number; emailDono?: string; plano?: string; limiteGarcons?: number } | null;
+  const b = (await req.json().catch(() => null)) as { nome?: string; slug?: string; moeda?: string; mesas?: number; emailDono?: string; plano?: string; limiteGarcons?: number; assinatura?: EntradaAssinatura } | null;
   const nome = b?.nome?.trim() ?? "";
   const slug = b?.slug?.trim() ?? "";
   const moeda = b?.moeda === "EUR" ? "EUR" : "BRL";
@@ -59,13 +60,19 @@ async function criar(req: Request) {
   if (comMesa && (!Number.isFinite(mesas) || mesas < 1 || mesas > 60)) return json({ erro: "Número de mesas entre 1 e 60." }, 400);
   if (!Number.isFinite(limiteGarcons) || limiteGarcons < 0 || limiteGarcons > 200) return json({ erro: "O limite de garçons deve estar entre 0 e 200." }, 400);
   if (emailDono && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailDono)) return json({ erro: "E-mail do dono inválido." }, 400);
+  const ass = validaAssinatura(b?.assinatura ?? {});
+  if (!ass.ok) return json({ erro: ass.erro }, 400);
+  const assDados = completaDia(ass.dados, { assinatura_inicio: null, assinatura_dia: null });
 
   const { error: eLoja } = await sb.from("lojas").insert({
+    ...assDados,
     slug, nome, moeda, limite_mesas: comMesa ? mesas : 1,
     plano: plano.id, modulos: plano.modulos, limite_garcons: comMesa ? limiteGarcons : 0,
     pais: moeda === "EUR" ? "PT" : "BR",
   });
   if (eLoja) return json({ erro: eLoja.code === "23505" ? "Já existe uma loja com esse endereço." : eLoja.message }, eLoja.code === "23505" ? 409 : 500);
+
+  await registarHistorico(ctx, slug, "criada", { plano: plano.id, mesas: comMesa ? mesas : 0, limite_garcons: comMesa ? limiteGarcons : 0 });
 
   const rollback = async (erro: string) => {
     await sb.from("lojas").delete().eq("slug", slug); // apaga também app_state e membros (cascade)
