@@ -5,6 +5,7 @@ import type { DB, Guest, Order, OrderItem, Product } from "./types";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase, REMOTE } from "./supabase";
 import { itemDelivered, offerLive, openSession, token, uid, withIds } from "./utils";
+import { limpaEscolhas, precoLinha, type Escolhas } from "./opcoes";
 
 /**
  * Base de dados, por loja. Com NEXT_PUBLIC_SUPABASE_URL/ANON_KEY definidos há duas camadas:
@@ -382,7 +383,7 @@ export function joinTable(tableToken: string, name: string, phone?: string): str
   return guestId;
 }
 
-export type CartLine = { productId: string; qty: number };
+export type CartLine = { productId: string; qty: number; escolhas?: Escolhas };
 
 /** Devolve false se algum produto esgotou entretanto (C7). */
 export function sendOrder(
@@ -398,7 +399,7 @@ export function sendOrder(
     for (const l of lines) {
       if (l.productId.startsWith("offer:")) {
         const o = db.offers.find((x) => x.id === l.productId.slice(6));
-        if (!o || !offerLive(o)) {
+        if (!o || !offerLive(o) || limpaEscolhas(l.escolhas)) {
           ok = false;
           return;
         }
@@ -410,7 +411,12 @@ export function sendOrder(
         ok = false;
         return;
       }
-      items.push({ id: uid("i"), productId: p.id, name: p.name, price: p.price, qty: l.qty, cancelled: false });
+      const preco = precoLinha(p, l.escolhas); // a mesma regra que o servidor aplica
+      if (!preco.ok) {
+        ok = false;
+        return;
+      }
+      items.push({ id: uid("i"), productId: p.id, name: p.name, price: preco.total, qty: l.qty, cancelled: false, ...(preco.escolhidas.length ? { options: preco.escolhidas } : {}) });
     }
     if (!items.length) {
       ok = false;

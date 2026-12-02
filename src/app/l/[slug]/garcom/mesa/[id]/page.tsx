@@ -8,6 +8,8 @@ import {
 } from "@/lib/store";
 import { EmptyState, Modal, ProductThumb, useToast } from "@/components/ui";
 import { useLoja } from "@/components/loja";
+import { EscolherProduto } from "@/components/escolher-produto";
+import { chaveLinha, precoLinha, textoOpcoes, type Escolhas } from "@/lib/opcoes";
 import { ago, money, hhmm, itemDelivered, openSession, orderTotal, sessionTotal, tableState } from "@/lib/utils";
 
 const STATUS = { enviado: "Enviado", visto: "Visto", entregue: "Entregue" } as const;
@@ -22,6 +24,9 @@ export default function DetalheMesa() {
   const [confirm, setConfirm] = useState<"fechar" | "qr" | null>(null);
   const [cancelTarget, setCancelTarget] = useState<{ orderId: string; itemId: string; name: string } | null>(null);
   const [cart, setCart] = useState<Record<string, number>>({});
+  /** linhas com opções: a chave (produto + escolhas) e o que ela é */
+  const [linhas, setLinhas] = useState<Record<string, { productId: string; escolhas?: Escolhas }>>({});
+  const [escolhendo, setEscolhendo] = useState<string | null>(null);
   const [note, setNote] = useState("");
 
   const table = db.tables.find((t) => t.id === id);
@@ -41,8 +46,17 @@ export default function DetalheMesa() {
   const total = session ? sessionTotal(db, session.id) : 0;
   const cats = [...db.categories].sort((a, b) => a.order - b.order);
 
-  const lines = Object.entries(cart).filter(([, q]) => q > 0).map(([productId, qty]) => ({ productId, qty }));
-  const launchTotal = lines.reduce((s, l) => s + (db.products.find((p) => p.id === l.productId)?.price ?? 0) * l.qty, 0);
+  const lines = Object.entries(cart)
+    .filter(([, q]) => q > 0)
+    .map(([chave, qty]) => ({ chave, productId: linhas[chave]?.productId ?? chave, escolhas: linhas[chave]?.escolhas, qty }));
+  const precoDe = (l: { productId: string; escolhas?: Escolhas }) => {
+    const p = db.products.find((x) => x.id === l.productId);
+    return p ? precoLinha(p, l.escolhas) : null;
+  };
+  const launchTotal = lines.reduce((s, l) => { const r = precoDe(l); return s + (r?.ok ? r.total : 0) * l.qty; }, 0);
+  // um produto cujas opções mudaram (ou que passou a exigir escolha) impede o lançamento até ser corrigido
+  const invalidas = lines.filter((l) => !precoDe(l)?.ok);
+  const produtoAEscolher = escolhendo ? db.products.find((p) => p.id === escolhendo) : undefined;
 
   const STATE_BADGE = st === "ocupada" ? "info" : st === "conta" ? "warn" : st === "chamou" ? "bad" : "";
   const STATE_TXT = st === "livre" ? "Livre" : st === "conta" ? "Pediu a conta" : st === "chamou" ? "Chamou o garçom" : "Ocupada";
@@ -133,7 +147,7 @@ export default function DetalheMesa() {
                     if (i.cancelled) {
                       return (
                         <div key={i.id} className="irow cancelled">
-                          <span className="nm">{i.qty}× {i.name}</span>
+                          <span className="nm">{i.qty}× {i.name}{i.options?.length ? <span className="small muted" style={{ display: "block" }}>{textoOpcoes(i.options)}</span> : null}</span>
                           <span className="small">(cancelado)</span>
                           <span className="vl">{money(i.price * i.qty)}</span>
                         </div>
@@ -141,7 +155,7 @@ export default function DetalheMesa() {
                     }
                     return (
                       <div key={i.id} className="irow">
-                        <span className="nm">{i.qty}× {i.name}</span>
+                        <span className="nm">{i.qty}× {i.name}{i.options?.length ? <span className="small" style={{ display: "block", fontWeight: 600 }}>{textoOpcoes(i.options)}</span> : null}</span>
                         <span className="vl">{money(i.price * i.qty)}</span>
                         <button
                           className={`btn sm ${done ? "ok" : ""}`}
@@ -177,31 +191,65 @@ export default function DetalheMesa() {
         </>
       )}
 
-      {launch && session && (
+      {produtoAEscolher && (
+        <EscolherProduto
+          product={produtoAEscolher}
+          onClose={() => setEscolhendo(null)}
+          onAdicionar={(escolhas, qty) => {
+            const chave = chaveLinha(produtoAEscolher.id, escolhas);
+            setLinhas((x) => ({ ...x, [chave]: { productId: produtoAEscolher.id, escolhas } }));
+            setCart((c) => ({ ...c, [chave]: Math.min(99, (c[chave] ?? 0) + qty) }));
+            setEscolhendo(null);
+          }}
+        />
+      )}
+
+      {launch && session && !produtoAEscolher && (
         <Modal title={`Lançar pedido — ${table.name}`} onClose={() => setLaunch(false)}>
           {cats.map((c) => (
             <div key={c.id} className="stack" style={{ gap: 8 }}>
               <h3>{c.name}</h3>
-              {db.products.filter((p) => p.categoryId === c.id).map((p) => (
-                <div key={p.id} className="row" style={{ opacity: p.available ? 1 : 0.5 }}>
-                  <ProductThumb p={p} />
-                  <div className="grow">
-                    <div className="bold">{p.name}</div>
-                    <div className="small">{money(p.price)} {!p.available && <span className="badge bad">Esgotado</span>}</div>
-                  </div>
-                  {p.available && (
-                    <div className="stepper">
-                      {(cart[p.id] ?? 0) > 0 && (
-                        <>
-                          <button onClick={() => setCart((x) => ({ ...x, [p.id]: x[p.id] - 1 }))} aria-label="Menos">−</button>
-                          <span>{cart[p.id]}</span>
-                        </>
-                      )}
-                      <button onClick={() => setCart((x) => ({ ...x, [p.id]: (x[p.id] ?? 0) + 1 }))} aria-label="Mais">+</button>
+              {db.products.filter((p) => p.categoryId === c.id).map((p) => {
+                const comOpcoes = !!p.optionGroups?.length;
+                const variantes = comOpcoes ? lines.filter((l) => l.productId === p.id) : [];
+                return (
+                  <div key={p.id} className="stack" style={{ gap: 6 }}>
+                    <div className="row" style={{ opacity: p.available ? 1 : 0.5 }}>
+                      <ProductThumb p={p} />
+                      <div className="grow">
+                        <div className="bold">{p.name}</div>
+                        <div className="small">{money(p.price)} {!p.available && <span className="badge bad">Esgotado</span>}</div>
+                      </div>
+                      {p.available && (comOpcoes ? (
+                        <button className="btn" onClick={() => setEscolhendo(p.id)} aria-label={`Escolher ${p.name}`}>Escolher</button>
+                      ) : (
+                        <div className="stepper">
+                          {(cart[p.id] ?? 0) > 0 && (
+                            <>
+                              <button onClick={() => setCart((x) => ({ ...x, [p.id]: x[p.id] - 1 }))} aria-label="Menos">−</button>
+                              <span>{cart[p.id]}</span>
+                            </>
+                          )}
+                          <button onClick={() => setCart((x) => ({ ...x, [p.id]: (x[p.id] ?? 0) + 1 }))} aria-label="Mais">+</button>
+                        </div>
+                      ))}
                     </div>
-                  )}
-                </div>
-              ))}
+                    {variantes.map((l) => {
+                      const r = precoDe(l);
+                      return (
+                        <div key={l.chave} className="row between" style={{ paddingLeft: 52, gap: 8 }}>
+                          <span className="small">{r?.ok ? textoOpcoes(r.escolhidas) || "Sem extras" : <span className="badge bad">Reveja as opções</span>} {r?.ok && <b>{money(r.total)}</b>}</span>
+                          <div className="stepper">
+                            <button onClick={() => setCart((x) => ({ ...x, [l.chave]: x[l.chave] - 1 }))} aria-label={`Menos ${p.name}`}>−</button>
+                            <span>{l.qty}</span>
+                            <button onClick={() => setCart((x) => ({ ...x, [l.chave]: x[l.chave] + 1 }))} aria-label={`Mais ${p.name}`}>+</button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
             </div>
           ))}
           <div className="field">
@@ -210,10 +258,10 @@ export default function DetalheMesa() {
           </div>
           <button
             className="btn primary block"
-            disabled={!lines.length}
+            disabled={!lines.length || invalidas.length > 0}
             onClick={() => {
-              sendOrder(session.id, null, "Garçom", lines, note.trim());
-              setCart({}); setNote(""); setLaunch(false);
+              if (!sendOrder(session.id, null, "Garçom", lines, note.trim())) return toast.show("Não foi possível lançar: um produto esgotou ou mudou.");
+              setCart({}); setLinhas({}); setNote(""); setLaunch(false);
               toast.show("Pedido lançado");
             }}
           >

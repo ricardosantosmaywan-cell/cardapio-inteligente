@@ -6,7 +6,8 @@ import { useDB, useTick, type CartLine } from "@/lib/store";
 import { useMesa } from "@/lib/mesa";
 import { ClientOnly, EmptyState, ProductThumb, Thumb, useToast } from "@/components/ui";
 import { Logo, RequerModulo, useLoja } from "@/components/loja";
-import { textoAlergenos } from "@/lib/opcoes";
+import { chaveLinha, precoLinha, textoAlergenos, textoOpcoes, type Escolhas } from "@/lib/opcoes";
+import { EscolherProduto } from "@/components/escolher-produto";
 import { hhmm, ago, itemDelivered, money, offerLive, orderTotal } from "@/lib/utils";
 
 const STATUS_LABEL = { enviado: "Enviado", visto: "Visto pelo garçom", entregue: "Entregue" } as const;
@@ -38,6 +39,9 @@ function Customer() {
   const [view, setView] = useState<"menu" | "cart" | "orders">("menu");
   const [cat, setCat] = useState<string | null>(null);
   const [cart, setCart] = useState<Record<string, number>>({});
+  /** linhas com opções: a chave da sacola (produto + escolhas) e o que ela é */
+  const [linhas, setLinhas] = useState<Record<string, { productId: string; escolhas?: Escolhas }>>({});
+  const [escolhendo, setEscolhendo] = useState<string | null>(null);
   const [note, setNote] = useState("");
 
   const storeName = db.establishment.name;
@@ -144,18 +148,30 @@ function Customer() {
   const activeCatName = categories.find((c) => c.id === activeCat)?.name;
   const products = db.products.filter((p) => p.categoryId === activeCat);
 
-  const lineInfo = (id: string) => {
-    if (id.startsWith("offer:")) {
-      const o = db.offers.find((x) => x.id === id.slice(6));
-      return o ? { name: o.title, price: o.price, emoji: o.emoji, photo: o.photo, ok: offerLive(o) } : null;
+  const lineInfo = (l: CartLine) => {
+    if (l.productId.startsWith("offer:")) {
+      const o = db.offers.find((x) => x.id === l.productId.slice(6));
+      return o ? { name: o.title, price: o.price, emoji: o.emoji, photo: o.photo, ok: offerLive(o), opcoes: "" } : null;
     }
-    const p = db.products.find((x) => x.id === id);
-    return p ? { name: p.name, price: p.price, emoji: p.emoji, photo: p.photo, ok: p.available } : null;
+    const p = db.products.find((x) => x.id === l.productId);
+    if (!p) return null;
+    const r = precoLinha(p, l.escolhas); // o servidor volta a calcular; isto é só para o cliente ver
+    return { name: p.name, price: r.ok ? r.total : p.price, emoji: p.emoji, photo: p.photo, ok: p.available && r.ok, opcoes: r.ok ? textoOpcoes(r.escolhidas) : "" };
   };
-  const lines: CartLine[] = Object.entries(cart).filter(([, q]) => q > 0).map(([productId, qty]) => ({ productId, qty }));
+  const lines: (CartLine & { chave: string })[] = Object.entries(cart)
+    .filter(([, q]) => q > 0)
+    .map(([chave, qty]) => ({ chave, productId: linhas[chave]?.productId ?? chave, escolhas: linhas[chave]?.escolhas, qty }));
   const cartQty = lines.reduce((s, l) => s + l.qty, 0);
-  const cartTotal = lines.reduce((s, l) => s + (lineInfo(l.productId)?.price ?? 0) * l.qty, 0);
-  const blocked = lines.filter((l) => !lineInfo(l.productId)?.ok);
+  const cartTotal = lines.reduce((s, l) => s + (lineInfo(l)?.price ?? 0) * l.qty, 0);
+  const blocked = lines.filter((l) => !lineInfo(l)?.ok);
+  const produtoAEscolher = escolhendo ? db.products.find((p) => p.id === escolhendo) : undefined;
+
+  const adicionarComOpcoes = (productId: string, escolhas: Escolhas | undefined, qty: number) => {
+    const chave = chaveLinha(productId, escolhas);
+    setLinhas((x) => ({ ...x, [chave]: { productId, escolhas } }));
+    setCart((c) => ({ ...c, [chave]: Math.min(99, (c[chave] ?? 0) + qty) }));
+    setEscolhendo(null);
+  };
 
   const setQty = (id: string, d: number) => setCart((c) => ({ ...c, [id]: Math.max(0, (c[id] ?? 0) + d) }));
 
@@ -164,10 +180,11 @@ function Customer() {
     const r = await mesa.send(lines, note.trim());
     if (r.ok) {
       setCart({});
+      setLinhas({});
       setNote("");
       setView("orders");
       toast.show("Pedido enviado ao garçom");
-    } else toast.show(r.erro === "mesa_encerrada" ? "A mesa foi encerrada." : "Não foi possível enviar. Reveja o carrinho.");
+    } else toast.show(r.erro === "mesa_encerrada" ? "A mesa foi encerrada." : r.erro === "opcoes_invalidas" ? (r.detalhe ?? "Reveja as opções do pedido.") : "Não foi possível enviar. Reveja o carrinho.");
   };
 
   const billAsked = !!table.billRequestedAt;
@@ -270,7 +287,13 @@ function Customer() {
                     <div className="pfoot">
                       <span className="price">{money(p.price)}</span>
                       <span className="grow" />
-                      {p.available ? <Qty id={p.id} label={p.name} /> : <span className="badge bad"><Ban size={14} aria-hidden="true" />Esgotado</span>}
+                      {!p.available ? <span className="badge bad"><Ban size={14} aria-hidden="true" />Esgotado</span>
+                        : p.optionGroups?.length ? (
+                          <span className="row" style={{ gap: 8 }}>
+                            {(() => { const n = lines.filter((l) => l.productId === p.id).reduce((s, l) => s + l.qty, 0); return n > 0 ? <span className="badge brand">{n} no pedido</span> : null; })()}
+                            <button className="add-fab" onClick={() => setEscolhendo(p.id)} aria-label={`Escolher ${p.name}`}><Plus size={22} aria-hidden="true" /></button>
+                          </span>
+                        ) : <Qty id={p.id} label={p.name} />}
                     </div>
                   </div>
                 </div>
@@ -293,31 +316,32 @@ function Customer() {
             )}
             {blocked.length > 0 && (
               <div className="alert bad">
-                <b>{blocked.map((l) => lineInfo(l.productId)?.name).join(", ")} {blocked.length > 1 ? "esgotaram" : "esgotou"}.</b>{" "}
+                <b>{blocked.map((l) => lineInfo(l)?.name).join(", ")} {blocked.length > 1 ? "já não estão disponíveis" : "já não está disponível"} como escolhido.</b>{" "}
                 Retire {blocked.length > 1 ? "esses itens" : "esse item"} para poder enviar o pedido.
               </div>
             )}
             {lines.map((l) => {
-              const info = lineInfo(l.productId);
+              const info = lineInfo(l);
               if (!info) return null;
               return (
-                <div key={l.productId} className={`pcard${info.ok ? "" : " out"}`}>
+                <div key={l.chave} className={`pcard${info.ok ? "" : " out"}`}>
                   <Thumb emoji={info.emoji} photo={info.photo} large />
                   <div className="pbody">
                     <h3>{info.name}</h3>
+                    {info.opcoes && <div className="small" data-testid="opcoes">{info.opcoes}</div>}
                     <div className="desc">{money(info.price)} × {l.qty} = <b>{money(info.price * l.qty)}</b></div>
                     <div className="pfoot">
                       <span className="grow" />
                       {info.ok ? (
                         <div className="qty-pill">
-                          <button onClick={() => setQty(l.productId, -1)} aria-label="Diminuir"><Minus size={18} aria-hidden="true" /></button>
+                          <button onClick={() => setQty(l.chave, -1)} aria-label="Diminuir"><Minus size={18} aria-hidden="true" /></button>
                           <span>{l.qty}</span>
-                          <button onClick={() => setQty(l.productId, 1)} aria-label="Aumentar"><Plus size={18} aria-hidden="true" /></button>
+                          <button onClick={() => setQty(l.chave, 1)} aria-label="Aumentar"><Plus size={18} aria-hidden="true" /></button>
                         </div>
                       ) : (
                         <>
                           <span className="badge bad"><Ban size={14} aria-hidden="true" />Esgotado</span>
-                          <button className="btn sm danger" onClick={() => setCart((c) => ({ ...c, [l.productId]: 0 }))}>Retirar</button>
+                          <button className="btn sm danger" onClick={() => setCart((c) => ({ ...c, [l.chave]: 0 }))}>Retirar</button>
                         </>
                       )}
                     </div>
@@ -356,7 +380,7 @@ function Customer() {
                 </div>
                 {o.items.map((i) => (
                   <div key={i.id} className={`line${i.cancelled ? " cancelled" : ""}`}>
-                    <span>{i.qty}× {i.name}{i.cancelled ? " (cancelado)" : itemDelivered(o, i) ? " ✓" : ""}</span>
+                    <span>{i.qty}× {i.name}{i.cancelled ? " (cancelado)" : itemDelivered(o, i) ? " ✓" : ""}{i.options?.length ? <span className="small muted" style={{ display: "block" }}>{textoOpcoes(i.options)}</span> : null}</span>
                     <span>{money(i.price * i.qty)}</span>
                   </div>
                 ))}
@@ -406,6 +430,9 @@ function Customer() {
           </button>
         </div>
       </nav>
+      {produtoAEscolher && (
+        <EscolherProduto product={produtoAEscolher} onClose={() => setEscolhendo(null)} onAdicionar={(e, q) => adicionarComOpcoes(produtoAEscolher.id, e, q)} />
+      )}
       {toast.node}
     </div>
   );

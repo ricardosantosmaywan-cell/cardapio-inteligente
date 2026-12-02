@@ -116,7 +116,7 @@ A ordem em que vamos construir. Marcar `[x]` quando o passo estiver feito **e ve
 - [x] 6. 1.2 Fotos no armazenamento de imagens (feito na branch `fase-1-2-fotos`, em pull request)
 - [x] 7. 1.3 Perfil da loja (feito na branch `fase-1-3-perfil-loja`, em pull request)
 - [x] 8. 1.4 Produto com opções e alergénios (feito na branch `fase-1-4-opcoes-produto`, em pull request)
-- [ ] 9. 1.5 Preço com opções no servidor
+- [x] 9. 1.5 Preço com opções no servidor (feito na branch `fase-1-5-preco-servidor`, em pull request)
 - [ ] 10. 1.6 Privacidade e termos (pode correr em paralelo)
 - [ ] 11. 1.7 Nova entrada da loja
 
@@ -140,7 +140,7 @@ Tamanhos relativos: P pequeno, M médio, G grande. Documento detalhado (com fich
 - [x] 1.2 Fotos no armazenamento de imagens (M). Feito, ver Registo de alterações.
 - [x] 1.3 Perfil da loja: logo, capa, cor, horários, WhatsApp, taxas (M). Feito, ver Registo de alterações.
 - [x] 1.4 Produto com opções, alergénios e destaque (G). Feito, ver Registo de alterações.
-- [ ] 1.5 Preço com opções calculado no servidor (M)
+- [x] 1.5 Preço com opções calculado no servidor (M). Feito, ver Registo de alterações.
 - [ ] 1.6 Privacidade e termos (P)
 - [ ] 1.7 Nova entrada da loja (P)
 - [x] 1.8 Lista de lojas no `/admin` com data da assinatura, dia do vencimento, próximo vencimento, valor e dias em atraso (preenchidos à mão até haver Stripe); filtros, destaque de quem vence em 7 dias; ficha da loja com contacto, notas e histórico (M). Feito, ver Registo de alterações.
@@ -177,7 +177,7 @@ Tamanhos relativos: P pequeno, M médio, G grande. Documento detalhado (com fich
 ### Fase 4 · Plano 3 (Mesa)
 - [ ] 4.1 Pedidos da mesa fora do JSON (M)
 - [ ] 4.2 Fechar a mesa com pagamento e divisão (M)
-- [ ] 4.3 Opções no pedido à mesa (M)
+- [ ] 4.3 Opções no pedido à mesa (M): a escolha simples já foi feita no 1.5; falta a folha completa do produto (partilhada com o 2.3)
 - [ ] 4.4 Relatório unificado (P)
 - [ ] 4.5 Tela de cozinha (M)
 - [ ] 4.6 Combo Delivery + Mesa (P)
@@ -228,7 +228,24 @@ Regra: preço, plano e disponibilidade são sempre conferidos no servidor.
 
 Formato: data, o que mudou, onde, e se houve SQL.
 
-### 2026-12-02 · Passo 1.4: produtos com opções, alergénios e destaque (branch `fase-1-4-opcoes-produto`, em pull request)
+### 2026-12-02 · Passo 1.5: preço com opções calculado no servidor (branch `fase-1-5-preco-servidor`, em pull request)
+**Banco** (`supabase/migracao-preco-opcoes.sql`, aplicado no `appfood-teste`; correr depois de `migracao-fotos.sql`)
+- `app_private.preco_linha(produto, escolhas)`: a mesma regra de `precoLinha` (mesmas mensagens), com tetos contra abuso.
+- `enviar_pedido` aceita `escolhas` por linha. O ecrã **nunca** envia preços: o servidor confere mínimo e máximo, soma os extras e guarda no item o preço unitário e as opções com o preço do momento. Escolhas inválidas, opções em produto sem opções ou em oferta devolvem `opcoes_invalidas` (com a razão); uma linha má recusa o pedido inteiro.
+- `estado_mesa` devolve as opções de cada item.
+- **Verificado:** 19 casos de `preco_linha` idênticos aos resultados gerados pelo próprio JavaScript; 11 casos do fluxo (escolha obrigatória em falta, extra somado, preço falsificado ignorado, opção inventada, formato errado, pedido atómico, etc.).
+
+**Ecrãs**
+- Para não impedir pedidos de produtos com opção obrigatória, o 1.5 leva uma **janela de escolha** (`src/components/escolher-produto.tsx`), usada pelo **cliente à mesa** e pelo **garçom** no "Lançar pedido". Preço ao vivo, botão desativado enquanto falta uma escolha obrigatória, quantidade. É a base da folha do produto (passo 2.3).
+- A sacola junta linhas com as mesmas escolhas e separa as diferentes. Pedidos mostram "Médio · + Bacon" ao cliente e ao garçom.
+- Modo local usa a mesma regra de preço.
+**Testes:** `tests/mesa-opcoes.spec.ts` (2 puros, 2 de ecrã). Total de 78 a passar.
+
+**Verificado com o Supabase real** (loja temporária, já apagada): criar o produto com opções; cliente entra, é aprovado, vê o botão desativado a 8,90 €, escolhe e passa a 9,90 €, envia; o banco guarda 990 e as opções; o garçom vê "Médio · + Bacon 9,90 €".
+**Não verificado:** o garçom a **lançar** um pedido com opções no Supabase real (só no modo local; no Supabase ele grava o estado com login, como antes); o login do dono; telemóvel estreito.
+**Notas:** o garçom lança pedidos escrevendo o estado da loja (o desenho já existente): o preço vem da mesma regra no navegador, não da função do servidor. O delivery (Fase 3) usará só funções do servidor.
+
+### 2026-12-02 · Passo 1.4: produtos com opções, alergénios e destaque (branch `fase-1-4-opcoes-produto`, integrada na main pelo pull request #15)
 Sem migração de banco: os campos novos vivem em cada produto (JSON da loja) e chegam ao cardápio público. A regra do banco que impede o garçom de mexer em produtos (só "esgotado") cobre-os.
 
 **Modelo** (`Product` em `src/lib/types.ts`)
@@ -242,7 +259,7 @@ Sem migração de banco: os campos novos vivem em cada produto (JSON da loja) e 
 **Testes:** `tests/opcoes.spec.ts` (14, lógica) e `tests/produto-opcoes.spec.ts` (6, ecrã). Total de 74 a passar.
 
 **Verificado com o Supabase real** (Maltafood, como administrador, produto já removido): guardou grupos, extras com preço, alergénios por código e destaque; o cardápio público ficou com as mesmas opções; no banco o garçom é recusado ao mudar o preço de um extra e os alergénios, e só pode marcar esgotado.
-**LIMITE IMPORTANTE:** hoje as opções só existem no **editor do dono**. O cliente **ainda não as pode escolher** (a folha do produto é o passo 2.3 e a mesa o 4.3), e o servidor **ainda não as usa no preço** (passo 1.5). Um produto com grupo obrigatório pede-se à mesa sem escolher nada e ao preço base. Por isso, enquanto o 1.5, o 2.3 e o 4.3 não estiverem feitos, convém não usar opções obrigatórias em lojas com cardápio à mesa em produção.
+**LIMITE (resolvido no 1.5 para a mesa):** as opções só existiam no **editor do dono**. O cliente **ainda não as pode escolher** (a folha do produto é o passo 2.3 e a mesa o 4.3), e o servidor **ainda não as usa no preço** (passo 1.5). Um produto com grupo obrigatório pede-se à mesa sem escolher nada e ao preço base. Por isso, enquanto o 1.5, o 2.3 e o 4.3 não estiverem feitos, convém não usar opções obrigatórias em lojas com cardápio à mesa em produção.
 **Não verificado:** o editor com o login do **dono** (só como administrador); o editor num telemóvel estreito (a janela é larga e rola).
 
 ### 2026-12-01 · Passo 1.3: perfil da loja (branch `fase-1-3-perfil-loja`, integrada na main pelo pull request #14)

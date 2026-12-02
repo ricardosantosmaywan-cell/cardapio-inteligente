@@ -66,14 +66,19 @@ export type Guest = {
 
 export type OrderStatus = "enviado" | "visto" | "entregue";
 
+/** Uma opção escolhida, guardada no pedido com o nome e o preço do momento. */
+export type ItemOpcao = { grupo: string; opcao: string; preco: number };
+
 export type OrderItem = {
   id: string;
   productId: string;
   name: string;
+  /** preço unitário, já com os extras */
   price: number;
   qty: number;
   cancelled: boolean;
   delivered?: boolean; // entregue à mesa (item a item)
+  options?: ItemOpcao[];
 };
 
 export type Order = {
