@@ -6,6 +6,7 @@ import { useDB, useTick, type CartLine } from "@/lib/store";
 import { useMesa } from "@/lib/mesa";
 import { ClientOnly, EmptyState, ProductThumb, Thumb, useToast } from "@/components/ui";
 import { Logo, RequerModulo, useLoja } from "@/components/loja";
+import { textoAlergenos } from "@/lib/opcoes";
 import { hhmm, ago, itemDelivered, money, offerLive, orderTotal } from "@/lib/utils";
 
 const STATUS_LABEL = { enviado: "Enviado", visto: "Visto pelo garçom", entregue: "Entregue" } as const;
@@ -233,7 +234,7 @@ function Customer() {
                         </div>
                         <div className="ofr-info">
                           <div className="bold">{o.title}</div>
-                          <div className="ofr-price"><b>{money(o.price)}</b> <s>{money(o.normalPrice)}</s></div>
+                          <div className="ofr-price"><b>{money(o.price)}</b> <s>{money(o.normalPrice)}</s>{o.normalPrice > o.price && <> <span className="badge ok">Poupa {money(o.normalPrice - o.price)}</span></>}</div>
                           <button
                             className={`btn sm${n ? "" : " primary"}`}
                             onClick={() => setQty(`offer:${o.id}`, 1)}
@@ -265,6 +266,7 @@ function Customer() {
                   <div className="pbody">
                     <h3>{p.name}</h3>
                     <div className="desc">{p.description}</div>
+                    {textoAlergenos(p) && <div className="small muted" data-testid="alergenos">{textoAlergenos(p)}</div>}
                     <div className="pfoot">
                       <span className="price">{money(p.price)}</span>
                       <span className="grow" />
