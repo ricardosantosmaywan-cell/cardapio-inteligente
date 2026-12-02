@@ -91,7 +91,7 @@ export default function Ofertas() {
                     {!o.active ? <span className="badge">Inativa</span> : live ? <span className="badge ok">A mostrar</span> : <span className="badge warn">Fora do horário</span>}
                   </div>
                   <div className="bold">{o.title}</div>
-                  <div><b>{money(o.price)}</b> <s className="muted">{money(o.normalPrice)}</s></div>
+                  <div><b>{money(o.price)}</b> <s className="muted">{money(o.normalPrice)}</s>{o.normalPrice > o.price && <> <span className="badge ok">Poupa {money(o.normalPrice - o.price)}</span></>}</div>
                   <div className="small muted">{o.days.length === 7 ? "Todos os dias" : o.days.map((d) => DAYS[d]).join(", ")} · {o.start}–{o.end}</div>
                 </div>
               </div>

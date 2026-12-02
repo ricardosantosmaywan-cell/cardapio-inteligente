@@ -2,6 +2,16 @@ export type Currency = "BRL" | "EUR";
 
 export type Category = { id: string; name: string; order: number };
 
+/** Uma escolha dentro de um grupo (por exemplo "Bacon"). `price` é o que se soma ao preço do produto, em centavos (0 = sem custo). */
+export type Opcao = { id: string; name: string; price: number };
+
+/**
+ * Grupo de opções de um produto: "Ponto da carne", "Extras", "Retirar"…
+ * `min` 1 ou mais = obrigatório. `max` em falta = sem limite (até ao número de opções).
+ * Cada opção só se escolhe uma vez.
+ */
+export type GrupoOpcoes = { id: string; name: string; min: number; max?: number; options: Opcao[] };
+
 export type Product = {
   id: string;
   categoryId: string;
@@ -9,8 +19,16 @@ export type Product = {
   description: string;
   price: number; // centavos
   emoji: string;
-  photo?: string; // data URL enviada pelo dono
+  photo?: string; // endereço da foto no armazenamento (ou data URL no modo local e em fotos antigas)
   available: boolean; // false = esgotado
+  /** opções e extras que o cliente escolhe ao pedir */
+  optionGroups?: GrupoOpcoes[];
+  /** alergénios declarados (os 14 da UE, por código); usado em Portugal */
+  allergens?: string[];
+  /** alerta livre sobre alergénios (por exemplo "Contém glúten e leite"); usado no Brasil */
+  allergenNote?: string;
+  /** "Mais pedidos": aparece em destaque no cardápio */
+  featured?: boolean;
 };
 
 export type Offer = {

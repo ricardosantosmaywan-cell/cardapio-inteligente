@@ -115,7 +115,7 @@ A ordem em que vamos construir. Marcar `[x]` quando o passo estiver feito **e ve
 - [x] 5. 1.8 Lista de lojas com datas da assinatura (feito na branch `fase-1-8-lista-lojas`, em pull request)
 - [x] 6. 1.2 Fotos no armazenamento de imagens (feito na branch `fase-1-2-fotos`, em pull request)
 - [x] 7. 1.3 Perfil da loja (feito na branch `fase-1-3-perfil-loja`, em pull request)
-- [ ] 8. 1.4 Produto com opções e alergénios
+- [x] 8. 1.4 Produto com opções e alergénios (feito na branch `fase-1-4-opcoes-produto`, em pull request)
 - [ ] 9. 1.5 Preço com opções no servidor
 - [ ] 10. 1.6 Privacidade e termos (pode correr em paralelo)
 - [ ] 11. 1.7 Nova entrada da loja
@@ -139,7 +139,7 @@ Tamanhos relativos: P pequeno, M médio, G grande. Documento detalhado (com fich
 - [x] 1.1 Plano e módulos por loja, bloqueio no servidor (M). Feito, ver Registo de alterações. Inclui `limite_garcons` (entrada: 2) com verificação na API da Equipe, hoje inexistente; `limite_mesas` já existe (entrada: 5)
 - [x] 1.2 Fotos no armazenamento de imagens (M). Feito, ver Registo de alterações.
 - [x] 1.3 Perfil da loja: logo, capa, cor, horários, WhatsApp, taxas (M). Feito, ver Registo de alterações.
-- [ ] 1.4 Produto com opções, alergénios e destaque (G)
+- [x] 1.4 Produto com opções, alergénios e destaque (G). Feito, ver Registo de alterações.
 - [ ] 1.5 Preço com opções calculado no servidor (M)
 - [ ] 1.6 Privacidade e termos (P)
 - [ ] 1.7 Nova entrada da loja (P)
@@ -228,7 +228,24 @@ Regra: preço, plano e disponibilidade são sempre conferidos no servidor.
 
 Formato: data, o que mudou, onde, e se houve SQL.
 
-### 2026-12-01 · Passo 1.3: perfil da loja (branch `fase-1-3-perfil-loja`, em pull request)
+### 2026-12-02 · Passo 1.4: produtos com opções, alergénios e destaque (branch `fase-1-4-opcoes-produto`, em pull request)
+Sem migração de banco: os campos novos vivem em cada produto (JSON da loja) e chegam ao cardápio público. A regra do banco que impede o garçom de mexer em produtos (só "esgotado") cobre-os.
+
+**Modelo** (`Product` em `src/lib/types.ts`)
+- `optionGroups`: grupos de opções. Cada grupo tem `name`, `min` (1 ou mais = obrigatório), `max` (em falta = sem limite) e `options` (`name` e `price` extra em centavos). Cobre os exemplos da referência: "Ponto da carne" (obrigatório, 1 opção), "Extras" (com preço) e "Retirar" (sem custo).
+- `allergens` (códigos dos 14 da UE) e `allergenNote` (texto livre) e `featured` ("Mais pedidos").
+
+**Editor de produto** (`/dono`): grupos com nome, "Obrigatório", mínimo, máximo (vazio = sem limite) e opções com preço extra; subir, descer e remover grupos; **"Copiar grupos de outro produto"** (cópia independente, com ids novos); descrição do grupo ao vivo ("Escolha 1 opção · Obrigatório"). Alergénios: em **Portugal** a lista dos 14 (com nota opcional); no **Brasil** um campo de texto de alerta, sem lista (o plano previa só o campo; a lista legal brasileira não foi codificada). Caixa "Mais pedidos". A tabela mostra os distintivos de cada produto.
+**Cliente à mesa:** vê a linha de alergénios ou o alerta de cada produto. **Ofertas:** passam a mostrar "Poupa X" (no painel do dono e para o cliente).
+
+**Lógica pura** (`src/lib/opcoes.ts`): `validaGrupos`, `resumoGrupo`, `copiaGrupos`, `textoAlergenos` e **`precoLinha`**, a regra do preço com opções (soma o produto e os extras e recusa grupo ou opção que não existe, repetidas, e escolhas abaixo do mínimo ou acima do máximo). O passo 1.5 reimplementa-a no servidor.
+**Testes:** `tests/opcoes.spec.ts` (14, lógica) e `tests/produto-opcoes.spec.ts` (6, ecrã). Total de 74 a passar.
+
+**Verificado com o Supabase real** (Maltafood, como administrador, produto já removido): guardou grupos, extras com preço, alergénios por código e destaque; o cardápio público ficou com as mesmas opções; no banco o garçom é recusado ao mudar o preço de um extra e os alergénios, e só pode marcar esgotado.
+**LIMITE IMPORTANTE:** hoje as opções só existem no **editor do dono**. O cliente **ainda não as pode escolher** (a folha do produto é o passo 2.3 e a mesa o 4.3), e o servidor **ainda não as usa no preço** (passo 1.5). Um produto com grupo obrigatório pede-se à mesa sem escolher nada e ao preço base. Por isso, enquanto o 1.5, o 2.3 e o 4.3 não estiverem feitos, convém não usar opções obrigatórias em lojas com cardápio à mesa em produção.
+**Não verificado:** o editor com o login do **dono** (só como administrador); o editor num telemóvel estreito (a janela é larga e rola).
+
+### 2026-12-01 · Passo 1.3: perfil da loja (branch `fase-1-3-perfil-loja`, integrada na main pelo pull request #14)
 Sem migração de banco: o perfil vive em `establishment` (JSON da loja), que já chega ao cardápio público. Quem o altera é o dono (a regra do banco que impede o garçom de mexer no cardápio também o impede de mexer aqui).
 
 **Tela `/l/<slug>/dono/perfil`** (menu do dono, em todos os planos; as secções de delivery só aparecem com os módulos `whatsapp` ou `delivery`)
