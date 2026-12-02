@@ -5,8 +5,8 @@ import { Ban, Bell, Check, Clock, Eye, Lock, Minus, Plus, Receipt, ShoppingBag, 
 import { useDB, useTick, type CartLine } from "@/lib/store";
 import { useMesa } from "@/lib/mesa";
 import { ClientOnly, EmptyState, ProductThumb, Thumb, useToast } from "@/components/ui";
-import { RequerModulo, useLoja } from "@/components/loja";
-import { hhmm, ago, initials, itemDelivered, money, offerLive, orderTotal } from "@/lib/utils";
+import { Logo, RequerModulo, useLoja } from "@/components/loja";
+import { hhmm, ago, itemDelivered, money, offerLive, orderTotal } from "@/lib/utils";
 
 const STATUS_LABEL = { enviado: "Enviado", visto: "Visto pelo garçom", entregue: "Entregue" } as const;
 const STATUS_BADGE = { enviado: "warn", visto: "info", entregue: "ok" } as const;
@@ -15,7 +15,7 @@ const STATUS_BADGE = { enviado: "warn", visto: "info", entregue: "ok" } as const
 function Centered({ name, icon, title, children }: { name: string; icon?: ReactNode; title: string; children?: ReactNode }) {
   return (
     <div className="screen-center center">
-      <span className="logo" style={{ alignSelf: "center" }} role="img" aria-label="Logotipo da loja">{initials(name)}</span>
+      <Logo style={{ alignSelf: "center" }} />
       {icon}
       <h1>{title}</h1>
       {children}
@@ -65,7 +65,7 @@ function Customer() {
     return (
       <div className="entry">
         <div className="hero">
-          <span className="logo xl" role="img" aria-label="Logotipo da loja">{initials(storeName)}</span>
+          <Logo xl />
           <h1>{storeName}</h1>
           <div className="sub">Cardápio digital por mesa</div>
         </div>

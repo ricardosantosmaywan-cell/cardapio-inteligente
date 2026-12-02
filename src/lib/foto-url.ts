@@ -9,7 +9,7 @@ export const BUCKET = "fotos";
 const MARCA = `/storage/v1/object/public/${BUCKET}/`;
 
 /** `<slug>/<id>.jpg`: o primeiro nível é a loja, e as regras do banco só deixam cada loja escrever na sua pasta. */
-export const caminhoFoto = (slug: string, id: string) => `${slug}/${id}.jpg`;
+export const caminhoFoto = (slug: string, id: string, ext: "jpg" | "png" | "webp" = "jpg") => `${slug}/${id}.${ext}`;
 
 /** Caminho dentro do bucket a partir do endereço público, ou null se a foto não for do nosso armazenamento. */
 export function caminhoDeUrl(url: string | null | undefined): string | null {

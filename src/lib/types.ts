@@ -69,9 +69,36 @@ export type Order = {
   items: OrderItem[];
 };
 
+/** Faixa de funcionamento, em "HH:MM". */
+export type Faixa = { start: string; end: string };
+/** Um dia da semana: aberto ou fechado, com até 2 faixas (a segunda serve para o intervalo de almoço). */
+export type DiaHorario = { open: boolean; slots: Faixa[] };
+
+/**
+ * Perfil público da loja. Vive em `establishment`, por isso chega ao cardápio público sem mais trabalho
+ * (só o dono altera; o garçom não, por regra do banco). Tudo o que está aqui é visto por qualquer cliente.
+ */
+export type Perfil = {
+  /** endereços públicos das imagens (armazenamento de fotos) */
+  logo?: string;
+  cover?: string;
+  /** cor principal, "#rrggbb" */
+  color?: string;
+  address?: string;
+  /** só dígitos com o indicativo do país, pronto para wa.me (ex.: 351912345678) */
+  whatsapp?: string;
+  /** 7 itens; o índice é o dia da semana (0 = domingo) */
+  hours?: DiaHorario[];
+  /** "Fechar agora": fecha a loja à mão, por cima do horário */
+  closedNow?: boolean;
+  /** `fee` e `minOrder` em centavos (0 = grátis / sem mínimo) */
+  delivery?: { enabled: boolean; minMinutes: number; maxMinutes: number; fee: number; minOrder: number };
+  pickup?: { enabled: boolean; minMinutes: number; maxMinutes: number };
+};
+
 export type DB = {
   version: number;
-  establishment: { name: string; currency?: Currency };
+  establishment: { name: string; currency?: Currency } & Perfil;
   categories: Category[];
   products: Product[];
   offers: Offer[];

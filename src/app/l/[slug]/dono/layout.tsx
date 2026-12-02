@@ -11,6 +11,7 @@ export default function DonoLayout({ children }: { children: React.ReactNode }) 
           { href: "/dono", label: "Produtos" },
           { href: "/dono/categorias", label: "Categorias" },
           { href: "/dono/ofertas", label: "Ofertas do dia" },
+          { href: "/dono/perfil", label: "Perfil da loja" },
           { href: "/dono/mesas", label: "Mesas e QR", modulo: "mesa" },
           { href: "/dono/relatorio", label: "Relatório", modulo: "mesa" },
           { href: "/dono/equipe", label: "Equipe", modulo: "mesa" },

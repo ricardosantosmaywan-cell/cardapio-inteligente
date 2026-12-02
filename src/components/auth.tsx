@@ -4,11 +4,10 @@ import { usePathname } from "next/navigation";
 import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
 import { getRole, Role, setRole, useDB } from "@/lib/store";
 import { getSupabase, REMOTE } from "@/lib/supabase";
-import { ModuloIndisponivel, useLoja } from "@/components/loja";
+import { Logo, ModuloIndisponivel, useLoja } from "@/components/loja";
 import { temModuloEm, type Modulo } from "@/lib/planos";
 import { BotaoSenha, SenhaObrigatoria } from "@/components/senha";
 import { ChefHat, ChevronLeft, LayoutGrid, LogOut, Menu as MenuIcon, PackageX, X, type LucideIcon } from "lucide-react";
-import { initials } from "@/lib/utils";
 
 const NAV_ICON: Record<string, LucideIcon> = { mesas: LayoutGrid, faltas: PackageX, garcom: ChefHat };
 
@@ -23,7 +22,7 @@ function LoginTop({ base }: { base: string }) {
         <ChevronLeft className="icon" size={18} aria-hidden="true" />Voltar
       </Link>
       <div className="row" style={{ justifyContent: "center", gap: 12 }}>
-        <span className="logo" role="img" aria-label="Logotipo da loja">{initials(db.establishment.name)}</span>
+        <Logo />
         <span className="brandname">{db.establishment.name}</span>
       </div>
     </>
@@ -215,7 +214,7 @@ export function RoleGate({
       <div className={`topbar no-print${navFinal.length > 3 ? " nav-muitos" : ""}`}>
         <div className="topbar-inner">
           <Link href={base} className="brandmark">
-            <span className="logo" role="img" aria-label="Logotipo da loja">{initials(db.establishment.name)}</span>
+            <Logo />
             <span className="brandname">{db.establishment.name}</span>
           </Link>
           <button type="button" className="btn sm menu-btn" aria-expanded={menu} aria-controls="menu-equipe" onClick={() => setMenu(!menu)}>
