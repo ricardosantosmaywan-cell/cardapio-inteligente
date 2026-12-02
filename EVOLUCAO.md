@@ -114,7 +114,7 @@ A ordem em que vamos construir. Marcar `[x]` quando o passo estiver feito **e ve
 - [x] 4. 1.1 Plano e módulos por loja (feito na branch `fase-1-1-planos`, em pull request)
 - [x] 5. 1.8 Lista de lojas com datas da assinatura (feito na branch `fase-1-8-lista-lojas`, em pull request)
 - [x] 6. 1.2 Fotos no armazenamento de imagens (feito na branch `fase-1-2-fotos`, em pull request)
-- [ ] 7. 1.3 Perfil da loja
+- [x] 7. 1.3 Perfil da loja (feito na branch `fase-1-3-perfil-loja`, em pull request)
 - [ ] 8. 1.4 Produto com opções e alergénios
 - [ ] 9. 1.5 Preço com opções no servidor
 - [ ] 10. 1.6 Privacidade e termos (pode correr em paralelo)
@@ -138,7 +138,7 @@ Tamanhos relativos: P pequeno, M médio, G grande. Documento detalhado (com fich
 ### Fase 1 · Fundações comuns
 - [x] 1.1 Plano e módulos por loja, bloqueio no servidor (M). Feito, ver Registo de alterações. Inclui `limite_garcons` (entrada: 2) com verificação na API da Equipe, hoje inexistente; `limite_mesas` já existe (entrada: 5)
 - [x] 1.2 Fotos no armazenamento de imagens (M). Feito, ver Registo de alterações.
-- [ ] 1.3 Perfil da loja: logo, capa, cor, horários, WhatsApp, taxas (M)
+- [x] 1.3 Perfil da loja: logo, capa, cor, horários, WhatsApp, taxas (M). Feito, ver Registo de alterações.
 - [ ] 1.4 Produto com opções, alergénios e destaque (G)
 - [ ] 1.5 Preço com opções calculado no servidor (M)
 - [ ] 1.6 Privacidade e termos (P)
@@ -228,7 +228,25 @@ Regra: preço, plano e disponibilidade são sempre conferidos no servidor.
 
 Formato: data, o que mudou, onde, e se houve SQL.
 
-### 2026-12-01 · Passo 1.2: fotos no armazenamento de imagens (branch `fase-1-2-fotos`, em pull request)
+### 2026-12-01 · Passo 1.3: perfil da loja (branch `fase-1-3-perfil-loja`, em pull request)
+Sem migração de banco: o perfil vive em `establishment` (JSON da loja), que já chega ao cardápio público. Quem o altera é o dono (a regra do banco que impede o garçom de mexer no cardápio também o impede de mexer aqui).
+
+**Tela `/l/<slug>/dono/perfil`** (menu do dono, em todos os planos; as secções de delivery só aparecem com os módulos `whatsapp` ou `delivery`)
+- **Identidade:** logótipo (PNG, até 256 px, mantém a transparência), foto de capa (JPEG, até 1280 px), cor principal, morada e WhatsApp (por país: Portugal 9 dígitos a começar por 9; Brasil DDD + número). O nome da loja continua a ser definido pela administração.
+- **Funcionamento:** "Fechar agora" (por cima do horário) e horário por dia da semana, com até 2 faixas por dia (intervalo de almoço) e faixas que atravessam a meia-noite. "Copiar para todos".
+- **Entrega e recolha:** ligar cada uma, tempo estimado (mín. e máx.), taxa (grátis ou valor) e pedido mínimo. Zonas por bairro ficam para o Plano 2 (passo 3.6).
+- **Pré-visualização ao vivo** do que o cliente vê: capa, logótipo, nome, morada e a faixa "Aberto até 23:00 · 30 a 45 min Entrega · 20 a 30 min Recolha · Grátis Taxa", que muda com o relógio.
+
+**Tema por loja:** a cor principal troca as cores de destaque (botões, etiquetas, menu) em tudo o que está dentro da loja: cliente, garçom e dono. Deriva as 5 cores do tema e escolhe o texto (branco ou escuro) com mais contraste; avisa o dono quando a cor torna o texto difícil de ler. O logótipo substitui as iniciais no topo e nos ecrãs do cliente.
+
+**Código:** `src/lib/horario.ts` (estado aberta/fechada, fuso pela moeda: euro = Lisboa, real = São Paulo, com hora de verão), `src/lib/perfil.ts` (telefone, cor, validação), `src/components/loja.tsx` (`Logo` e o tema), `src/app/l/[slug]/dono/perfil/page.tsx`. `salvarFoto` aceita tamanho e formato (PNG para logótipos). Imagens trocadas, removidas ou nunca guardadas são apagadas do armazenamento.
+**Testes:** `tests/perfil.spec.ts` (19, lógica pura) e `tests/perfil-ecra.spec.ts` (5, ecrã). Total de 54 a passar.
+
+**Verificado com o Supabase real** (loja temporária no plano Completo, já apagada): gravou WhatsApp normalizado (`351912345678`), cor, horário, entrega, recolha, morada e logótipo (PNG de 600 px virou 12 KB); o cardápio público tem os mesmos campos; o botão do cardápio público ficou `rgb(11, 110, 138)` com texto branco; o logótipo aparece no topo do painel do dono. No banco, o garçom é recusado ao alterar a cor e o "Fechar agora", e o dono consegue.
+**Não verificado:** o envio com o login do **dono** (só como administrador, como no 1.2); os ecrãs do cliente à mesa com o logótipo/tema em Supabase real (só o cardápio público e o painel do dono); a pré-visualização em telemóvel estreito.
+**Para saber:** o garçom não pode usar "Fechar agora" (é uma alteração do perfil). A morada e o WhatsApp são **públicos** por desenho (é o que o cliente vê na loja).
+
+### 2026-12-01 · Passo 1.2: fotos no armazenamento de imagens (branch `fase-1-2-fotos`, integrada na main pelo pull request #13)
 **Banco** (`supabase/migracao-fotos.sql`, aplicado no `appfood-teste`; correr depois de `migracao-assinaturas.sql`)
 - Espaço `fotos` (público para leitura, 1 MB por ficheiro, só JPEG, PNG e WebP). Cada foto fica em `fotos/<endereço-da-loja>/<id>.jpg`; o estado da loja guarda só o endereço público.
 - Regras: **só o dono da própria loja (ativa) e o administrador** enviam, trocam e apagam, e só na pasta da sua loja. Garçom, visitante e dono de loja suspensa não escrevem. Não há listagem pública das pastas.

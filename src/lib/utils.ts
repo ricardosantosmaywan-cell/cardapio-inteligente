@@ -132,14 +132,14 @@ function paraCanvas(file: File, max: number): Promise<HTMLCanvasElement> {
 }
 
 /** Reduz a foto enviada pelo dono antes de a guardar (PRD: imagens leves). Devolve uma data URL (modo local). */
-export async function compressImage(file: File, max = 640): Promise<string> {
-  return (await paraCanvas(file, max)).toDataURL("image/jpeg", 0.75);
+export async function compressImage(file: File, max = 640, tipo: "image/jpeg" | "image/png" = "image/jpeg"): Promise<string> {
+  return (await paraCanvas(file, max)).toDataURL(tipo, 0.75);
 }
 
-/** O mesmo, mas devolve o ficheiro JPEG, pronto a enviar para o armazenamento. */
-export async function compressImageBlob(file: File, max = 640): Promise<Blob> {
+/** O mesmo, mas devolve o ficheiro (JPEG por omissão; PNG mantém a transparência de um logótipo), pronto a enviar para o armazenamento. */
+export async function compressImageBlob(file: File, max = 640, tipo: "image/jpeg" | "image/png" = "image/jpeg"): Promise<Blob> {
   const c = await paraCanvas(file, max);
-  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("Falha ao preparar a imagem"))), "image/jpeg", 0.75));
+  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("Falha ao preparar a imagem"))), tipo, 0.75));
 }
 
 export const parseMoney = (s: string) => Math.round(parseFloat(s.replace(",", ".")) * 100);

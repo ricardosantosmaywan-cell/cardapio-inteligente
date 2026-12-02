@@ -301,6 +301,9 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--brand); 
   font-family: var(--font-display); font-weight: 700; font-size: 1rem; letter-spacing: 0.02em;
 }
 .logo img { width: 100%; height: 100%; object-fit: cover; }
+/* logótipo enviado pela loja: fundo branco e imagem inteira (um PNG transparente não fica sobre a cor de destaque) */
+.logo.img { background: #fff; border: 1px solid var(--line); }
+.logo.img img { object-fit: contain; }
 .brandname { font-family: var(--font-display); font-weight: 600; font-size: 1.2rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
 
 .grid { display: grid; gap: 14px; }

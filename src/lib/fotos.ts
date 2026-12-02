@@ -8,13 +8,19 @@ import { compressImage, compressImageBlob } from "./utils";
  * Com Supabase: a foto é reduzida no navegador, enviada para o armazenamento e o estado da loja guarda só o endereço.
  * Sem Supabase (modo local de demonstração): continua a ser uma data URL no navegador, como antes.
  */
-export async function salvarFoto(slug: string, file: File): Promise<string> {
-  if (!REMOTE) return compressImage(file);
+/**
+ * `max`: lado maior em pixels (640 por omissão). `formato: "png"` mantém a transparência, para logótipos.
+ */
+export type OpcoesFoto = { max?: number; formato?: "jpeg" | "png" };
+
+export async function salvarFoto(slug: string, file: File, opcoes: OpcoesFoto = {}): Promise<string> {
+  const tipo = opcoes.formato === "png" ? "image/png" : "image/jpeg";
+  if (!REMOTE) return compressImage(file, opcoes.max, tipo);
   const sb = getSupabase();
   if (!sb) throw new Error("Não foi possível enviar a foto. Tente de novo.");
-  const blob = await compressImageBlob(file);
-  const caminho = caminhoFoto(slug, crypto.randomUUID());
-  const { error } = await sb.storage.from(BUCKET).upload(caminho, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
+  const blob = await compressImageBlob(file, opcoes.max, tipo);
+  const caminho = caminhoFoto(slug, crypto.randomUUID(), opcoes.formato === "png" ? "png" : "jpg");
+  const { error } = await sb.storage.from(BUCKET).upload(caminho, blob, { contentType: tipo, cacheControl: "31536000", upsert: false });
   if (error) {
     const msg = /row-level security|not authorized|permission/i.test(error.message)
       ? "Sem permissão para enviar fotos desta loja. Entre de novo como dono."

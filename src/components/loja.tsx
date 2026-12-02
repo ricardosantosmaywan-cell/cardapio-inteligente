@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
-import { createContext, ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, CSSProperties, ReactNode, useContext, useEffect, useState } from "react";
 import { configureStore, useDB, useMounted, useStoreStatus } from "@/lib/store";
-import { setCurrency } from "@/lib/utils";
+import { initials, setCurrency } from "@/lib/utils";
+import { corValida, temaDaCor } from "@/lib/perfil";
 import { getSupabase, REMOTE } from "@/lib/supabase";
 import { configLocal, isSuspendedLocal, limiteLocal } from "@/lib/local-lojas";
 import { planoQueInclui, temModuloEm, type Modulo, type PlanoId } from "@/lib/planos";
@@ -95,8 +96,28 @@ export function LojaProvider({ slug, children }: { slug: string; children: React
       </div>
     );
   }
+  // Tema da loja: a cor principal do perfil troca as cores de destaque em tudo o que está dentro desta loja
+  // (cliente, garçom e dono). `display: contents` evita que o contentor mexa no layout.
+  const tema = corValida(db.establishment.color) ? temaDaCor(db.establishment.color) : null;
+  const estilo = (
+    tema
+      ? { display: "contents", "--brand": tema.brand, "--brand-ink": tema.ink, "--brand-soft": tema.soft, "--brand-strong": tema.strong, "--brand-deep": tema.deep }
+      : { display: "contents" }
+  ) as CSSProperties;
   return (
-    <Ctx.Provider value={{ slug, base: `/l/${slug}`, ...cfg, temModulo: (m) => temModuloEm(cfg.modulos, m) }}>{children}</Ctx.Provider>
+    <Ctx.Provider value={{ slug, base: `/l/${slug}`, ...cfg, temModulo: (m) => temModuloEm(cfg.modulos, m) }}>
+      <div style={estilo}>{children}</div>
+    </Ctx.Provider>
+  );
+}
+
+/** Logótipo da loja: a imagem do perfil, ou as iniciais do nome enquanto não houver imagem. */
+export function Logo({ xl, style }: { xl?: boolean; style?: CSSProperties }) {
+  const { name, logo } = useDB().establishment;
+  return (
+    <span className={`logo${xl ? " xl" : ""}${logo ? " img" : ""}`} style={style} role="img" aria-label="Logotipo da loja">
+      {logo ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={logo} alt="" /> : initials(name)}
+    </span>
   );
 }
 
