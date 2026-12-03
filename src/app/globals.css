@@ -623,3 +623,43 @@ table.data tbody tr:hover td { background: var(--surface-2); }
 }
 
 .cartaz .qr img { width: 320px; height: 320px; }
+
+/* ---------- Administração: lojas ao lado, informações da loja escolhida ao centro ---------- */
+.adm-topo .topbar-inner { max-width: none; }
+.adm { display: grid; grid-template-columns: 300px minmax(0, 1fr); flex: 1 0 auto; }
+.adm-lado { position: sticky; top: 65px; align-self: start; height: calc(100vh - 65px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 16px; background: var(--surface); border-right: 1px solid var(--line); }
+.adm-lado > * { flex: none; }
+.adm-filtros { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.adm-filtros .select, .adm-lado .input { min-height: var(--tap); font-size: 0.875rem; }
+.adm-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.adm-item { width: 100%; min-height: var(--tap); display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 0; border-radius: var(--r-md); background: transparent; text-align: left; }
+.adm-item:hover { background: var(--surface-2); }
+.adm-item.on { background: var(--brand-soft); }
+.adm-geral { align-items: center; font-weight: 600; }
+.adm-item-texto { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; overflow-wrap: anywhere; }
+.adm-ponto { width: 9px; height: 9px; margin-top: 6px; flex: none; border-radius: 50%; background: var(--success-fg); }
+.adm-ponto.parada { background: var(--danger-fg); }
+.adm-main { width: 100%; max-width: 1040px; padding: 28px 32px 40px; display: flex; flex-direction: column; gap: 20px; }
+.adm-main h1 { font-size: 2rem; overflow-wrap: anywhere; }
+.adm-detalhe { gap: 16px; }
+.adm-cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 0; }
+.adm-cartoes dt { font-size: 0.8125rem; font-weight: 700; color: var(--text-2); margin-bottom: 6px; }
+.adm-cartoes dd { margin: 0; font-weight: 600; }
+.btn.sm.adm-plano { min-height: 0; padding: 0; justify-content: flex-start; text-align: left; font-weight: 700; }
+.adm-numero { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.adm-main .row:has(> .field) { flex-wrap: wrap; }
+.adm-main .row > .field.grow { min-width: 180px; }
+.adm-nota { padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.adm-suspender { margin-left: auto; }
+.adm-voltar { display: none; align-self: flex-start; }
+@media (max-width: 860px) {
+  /* ecrã estreito: primeiro a lista; ao escolher uma loja, só as informações dela */
+  .adm { display: flex; flex-direction: column; }
+  .adm-lado { position: static; align-self: stretch; height: auto; overflow: visible; border-right: 0; border-top: 1px solid var(--line); }
+  .adm.sem-loja .adm-main { order: -1; padding-bottom: 20px; }
+  .adm.com-loja .adm-lado { display: none; }
+  .adm-main { padding: 20px 16px 32px; }
+  .adm-main h1 { font-size: 1.75rem; }
+  .adm-voltar { display: inline-flex; }
+  .adm-suspender { margin-left: 0; }
+}

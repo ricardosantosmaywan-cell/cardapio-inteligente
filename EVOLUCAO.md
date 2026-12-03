@@ -302,6 +302,10 @@ Regra: preço, plano e disponibilidade são sempre conferidos no servidor.
 
 Formato: data, o que mudou, onde, e se houve SQL.
 
+### 2026-12-03 · Administração com as lojas ao lado (branch `euro-por-defeito`, **por publicar**)
+- `/admin` redesenhado no modelo do painel da Vercel, com as cores do sistema: lista de lojas à esquerda (pesquisa, filtros e ordem) e, ao escolher uma, as informações ao centro (ações, plano, uso, assinatura, contacto, notas e histórico). Substitui a tabela e a janela "Ficha".
+- A loja escolhida fica no endereço (`/admin#loja`). No telemóvel aparece primeiro o resumo e a lista, depois só a loja escolhida. Sem SQL.
+
 ### 2026-12-03 · Euro como escolha inicial em "Nova loja" (branch `euro-por-defeito`, **por publicar**)
 - No `/admin`, a moeda de uma loja nova vem em **Euro (€)**; o Real continua disponível. Sem SQL.
 

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { getSupabase, REMOTE } from "@/lib/supabase";
-import { Check, Copy, ExternalLink, KeyRound, LogOut, Pause, Pencil, Play, Plus, Store, UserRound } from "lucide-react";
+import { ArrowLeft, Check, Copy, ExternalLink, KeyRound, LayoutGrid, LogOut, Pause, Pencil, Play, Plus, Store, UserRound } from "lucide-react";
 import { ClientOnly, Copiavel, EmptyState, ErrorState, Modal, Skeleton, useToast } from "@/components/ui";
 import { BotaoSenha } from "@/components/senha";
 import {
@@ -386,9 +386,9 @@ function descreveEvento(e: EventoLoja, moeda: string): string {
 const quando = (iso: string, moeda: string) =>
   new Date(iso).toLocaleString(moeda === "EUR" ? "pt-PT" : "pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-/* ---------------------------------------------------------------- ficha da loja */
+/* ---------------------------------------------------------------- ficha da loja (informações da loja escolhida) */
 
-function FichaLoja({ loja, backend, hoje, onClose, onMudou }: { loja: Loja; backend: Backend; hoje: string; onClose: () => void; onMudou: () => Promise<void> }) {
+function FichaLoja({ loja, backend, hoje, onMudou }: { loja: Loja; backend: Backend; hoje: string; onMudou: () => Promise<void> }) {
   const toast = useToast();
   const [ficha, setFicha] = useState<Ficha | null>(null);
   const [erroFicha, setErroFicha] = useState("");
@@ -442,26 +442,15 @@ function FichaLoja({ loja, backend, hoje, onClose, onMudou }: { loja: Loja; back
     void executa(() => backend.alterarAssinatura(loja.slug, entrada), "Assinatura atualizada");
   };
 
-  const s = situacao(loja.assinatura_vence, hoje);
   const novoVence = loja.assinatura_vence ? proximoVencimento(loja.assinatura_vence, loja.assinatura_ciclo, loja.assinatura_dia) : null;
   const atraso = diasAtraso(loja.assinatura_vence, hoje);
 
   return (
-    <Modal title={loja.nome} onClose={onClose} largo>
-      <div className="row wrap" style={{ gap: 8 }}>
-        <span className="badge brand">{PLANOS[loja.plano]?.nome ?? loja.plano}</span>
-        <span className={`badge ${loja.ativo ? "ok" : "bad"}`}>{loja.ativo ? "Ativa" : "Suspensa"}</span>
-        {s !== "sem" && <span className={`badge ${SIT_BADGE[s]}`}>{textoVencimento(loja.assinatura_vence, hoje)}</span>}
-        <code>/l/{loja.slug}</code>
-      </div>
-      <p className="small muted">
-        Criada em {loja.criado_em ? formatData(loja.criado_em.slice(0, 10), loja.moeda) : "—"}
-        {loja.donos.length > 0 && <> · Dono: {loja.donos.join(", ")}</>}
-      </p>
+    <>
       {demo && <div className="alert info small">A loja de demonstração não tem assinatura.</div>}
       {erro && <div className="alert bad" role="alert">{erro}</div>}
 
-      <section className="stack" aria-label="Assinatura">
+      <section className="card stack" aria-label="Assinatura">
         <h3>Assinatura</h3>
         <form className="stack" onSubmit={salvarAss}>
           <div className="row" style={{ alignItems: "flex-start" }}>
@@ -510,7 +499,7 @@ function FichaLoja({ loja, backend, hoje, onClose, onMudou }: { loja: Loja; back
         </form>
       </section>
 
-      <section className="stack" aria-label="Contacto">
+      <section className="card stack" aria-label="Contacto">
         <h3>Contacto</h3>
         <form
           className="row wrap"
@@ -530,7 +519,7 @@ function FichaLoja({ loja, backend, hoje, onClose, onMudou }: { loja: Loja; back
       </section>
 
       {backend.migrarFotos && !demo && (
-        <section className="stack" aria-label="Fotos">
+        <section className="card stack" aria-label="Fotos">
           <h3>Fotos</h3>
           <p className="small muted">Fotos enviadas antes desta versão ficam dentro dos dados da loja e tornam o cardápio pesado. Este botão passa-as para o armazenamento de imagens. Pode usar mais de uma vez: só mexe nas que ainda faltam.</p>
           <div>
@@ -549,7 +538,7 @@ function FichaLoja({ loja, backend, hoje, onClose, onMudou }: { loja: Loja; back
         </section>
       )}
 
-      <section className="stack" aria-label="Notas internas">
+      <section className="card stack" aria-label="Notas internas">
         <h3>Notas internas</h3>
         <p className="small muted">Só você vê estas notas. O dono da loja nunca as lê.</p>
         <form
@@ -572,7 +561,7 @@ function FichaLoja({ loja, backend, hoje, onClose, onMudou }: { loja: Loja; back
           : (
             <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 8 }}>
               {ficha.notas.map((n) => (
-                <li key={n.id} className="card stack" style={{ gap: 4, padding: 12 }}>
+                <li key={n.id} className="adm-nota stack" style={{ gap: 4 }}>
                   <span style={{ whiteSpace: "pre-wrap" }}>{n.texto}</span>
                   <span className="small muted">{n.autor ?? "—"} · {quando(n.criado_em, loja.moeda)}</span>
                 </li>
@@ -581,7 +570,7 @@ function FichaLoja({ loja, backend, hoje, onClose, onMudou }: { loja: Loja; back
           )}
       </section>
 
-      <section className="stack" aria-label="Histórico">
+      <section className="card stack" aria-label="Histórico">
         <h3>Histórico</h3>
         <p className="small muted">Quem mudou o quê. Não se altera nem se apaga.</p>
         {!ficha ? null : ficha.historico.length === 0 ? <p className="small muted">Sem alterações registadas.</p> : (
@@ -596,11 +585,13 @@ function FichaLoja({ loja, backend, hoje, onClose, onMudou }: { loja: Loja; back
         )}
       </section>
       {toast.node}
-    </Modal>
+    </>
   );
 }
 
 /* ---------------------------------------------------------------- painel */
+
+const lojaNoEndereco = () => decodeURIComponent(window.location.hash.slice(1));
 
 type FiltroSit = "todas" | "ok" | "breve" | "atraso" | "sem" | "suspensa";
 type Ordem = "vence" | "nome" | "recentes";
@@ -613,7 +604,7 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
   const [reset, setReset] = useState<{ nome: string; senha: string } | null>(null);
   const [suspender, setSuspender] = useState<Loja | null>(null);
   const [limite, setLimite] = useState<Loja | null>(null);
-  const [fichaSlug, setFichaSlug] = useState<string | null>(null);
+  const [escolhida, setEscolhida] = useState(lojaNoEndereco);
   const [fPlano, setFPlano] = useState<"todos" | PlanoId>("todos");
   const [fSit, setFSit] = useState<FiltroSit>("todas");
   const [ordem, setOrdem] = useState<Ordem>("vence");
@@ -630,6 +621,23 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
     }
   }, [backend]);
   useEffect(() => void carregar(), [carregar]);
+
+  useEffect(() => {
+    const ler = () => setEscolhida(lojaNoEndereco());
+    window.addEventListener("hashchange", ler);
+    window.addEventListener("popstate", ler);
+    return () => {
+      window.removeEventListener("hashchange", ler);
+      window.removeEventListener("popstate", ler);
+    };
+  }, []);
+
+  const escolher = (slug: string) => {
+    if (slug) window.location.hash = slug;
+    else window.history.pushState(null, "", window.location.pathname + window.location.search);
+    setEscolhida(slug);
+    window.scrollTo(0, 0);
+  };
 
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const host = origin.replace(/^https?:\/\//, "");
@@ -679,7 +687,7 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
     );
   }, [lojas, fPlano, fSit, ordem, busca, hoje]);
 
-  const ficha = fichaSlug ? (lojas ?? []).find((l) => l.slug === fichaSlug) ?? null : null;
+  const loja = (lojas ?? []).find((l) => l.slug === escolhida) ?? null;
 
   const Contador = ({ f, n, rotulo, tom }: { f: FiltroSit; n: number; rotulo: string; tom?: string }) => (
     <button
@@ -690,13 +698,13 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
       onClick={() => setFSit(fSit === f ? "todas" : f)}
     >
       <span className="small muted">{rotulo}</span>
-      <b style={{ fontSize: "1.6rem", fontVariantNumeric: "tabular-nums", color: tom }}>{n}</b>
+      <b className="adm-numero" style={{ color: tom }}>{n}</b>
     </button>
   );
 
   return (
     <>
-      <div className="topbar no-print">
+      <div className="topbar adm-topo no-print">
         <div className="topbar-inner">
           <span className="logo" style={{ borderRadius: 11, width: 36, height: 36 }} aria-hidden="true"><Store size={20} /></span>
           <span className="brandname grow">Administração</span>
@@ -705,119 +713,131 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
           {onSair && <button className="btn sm" onClick={onSair}><LogOut className="icon" size={17} aria-hidden="true" />Sair</button>}
         </div>
       </div>
-      <main className="shell">
-        <div className="row between wrap">
-          <h1>Lojas</h1>
-          <button className="btn primary" onClick={() => setNova(true)}><Plus className="icon" size={19} aria-hidden="true" />Nova loja</button>
-        </div>
-        {backend.local && <div className="alert info small">Modo local (sem Supabase): as lojas ficam guardadas só neste navegador. Serve para experimentar; para uso real configure o Supabase (ver README).</div>}
-
-        {erro ? (
-          <div className="card"><ErrorState title="Não foi possível carregar as lojas" hint={erro === "Erro inesperado." ? "Verifique a internet e tente de novo." : erro} onRetry={() => void carregar()} /></div>
-        ) : !lojas ? (
-          <div className="card stack" aria-busy="true" aria-label="Carregando"><Skeleton h={22} w="30%" /><Skeleton h={48} /><Skeleton h={48} /><Skeleton h={48} /></div>
-        ) : lojas.length === 0 ? (
-          <div className="card"><EmptyState title="Ainda não há lojas." hint="Crie a primeira."><button className="btn primary" onClick={() => setNova(true)}><Plus className="icon" size={19} aria-hidden="true" />Nova loja</button></EmptyState></div>
-        ) : (
-          <>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }} role="group" aria-label="Resumo das assinaturas">
-              <div className="card stack" style={{ gap: 2 }}><span className="small muted">Lojas ativas</span><b style={{ fontSize: "1.6rem", fontVariantNumeric: "tabular-nums" }}>{conta.ativas}</b></div>
-              <Contador f="breve" n={conta.breve} rotulo="Vencem em 7 dias" tom={conta.breve ? "var(--warn-fg)" : undefined} />
-              <Contador f="atraso" n={conta.atraso} rotulo="Em atraso" tom={conta.atraso ? "var(--danger-fg)" : undefined} />
-              <Contador f="sem" n={conta.sem} rotulo="Sem vencimento" />
-            </div>
-
-            <div className="row wrap" style={{ alignItems: "flex-end" }}>
-              <div className="field grow" style={{ minWidth: 180 }}>
-                <label htmlFor="fb">Procurar</label>
-                <input id="fb" className="input" type="search" placeholder="Nome, endereço ou e-mail" value={busca} onChange={(e) => setBusca(e.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor="fp">Plano</label>
-                <select id="fp" className="select" value={fPlano} onChange={(e) => setFPlano(e.target.value as "todos" | PlanoId)}>
-                  <option value="todos">Todos</option>
+      <div className={`adm ${loja ? "com-loja" : "sem-loja"}`}>
+        <aside className="adm-lado no-print">
+          <button className="btn primary block" onClick={() => setNova(true)}><Plus className="icon" size={19} aria-hidden="true" />Nova loja</button>
+          <button type="button" className={`adm-item adm-geral${loja ? "" : " on"}`} aria-current={loja ? undefined : "page"} onClick={() => escolher("")}>
+            <LayoutGrid className="icon" size={17} aria-hidden="true" />Visão geral
+          </button>
+          {lojas && lojas.length > 0 && (
+            <>
+              <input id="fb" className="input" type="search" aria-label="Procurar" placeholder="Procurar loja ou e-mail" value={busca} onChange={(e) => setBusca(e.target.value)} />
+              <div className="adm-filtros">
+                <select id="fp" className="select" aria-label="Plano" value={fPlano} onChange={(e) => setFPlano(e.target.value as "todos" | PlanoId)}>
+                  <option value="todos">Todos os planos</option>
                   {PLANO_IDS.map((id) => <option key={id} value={id}>{PLANOS[id].nome}</option>)}
                 </select>
-              </div>
-              <div className="field">
-                <label htmlFor="fs">Situação</label>
-                <select id="fs" className="select" value={fSit} onChange={(e) => setFSit(e.target.value as FiltroSit)}>
-                  <option value="todas">Todas</option>
+                <select id="fs" className="select" aria-label="Situação" value={fSit} onChange={(e) => setFSit(e.target.value as FiltroSit)}>
+                  <option value="todas">Todas as situações</option>
                   <option value="ok">Em dia</option>
                   <option value="breve">Vencem em 7 dias</option>
                   <option value="atraso">Em atraso</option>
                   <option value="sem">Sem vencimento</option>
                   <option value="suspensa">Suspensas</option>
                 </select>
-              </div>
-              <div className="field">
-                <label htmlFor="fo">Ordenar por</label>
-                <select id="fo" className="select" value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)}>
-                  <option value="vence">Vencimento mais próximo</option>
-                  <option value="nome">Nome</option>
-                  <option value="recentes">Mais recentes</option>
+                <select id="fo" className="select" aria-label="Ordenar por" value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)}>
+                  <option value="vence">Por vencimento</option>
+                  <option value="nome">Por nome</option>
+                  <option value="recentes">Mais recentes primeiro</option>
                 </select>
               </div>
-            </div>
+              <ul className="adm-lista" aria-label="Lojas">
+                {visiveis.map((l) => {
+                  const sit = situacao(l.assinatura_vence, hoje);
+                  return (
+                    <li key={l.slug}>
+                      <button type="button" className={`adm-item${loja?.slug === l.slug ? " on" : ""}`} aria-current={loja?.slug === l.slug ? "page" : undefined} aria-label={`Abrir a ficha de ${l.nome}`} onClick={() => escolher(l.slug)}>
+                        <span className={`adm-ponto${l.ativo ? "" : " parada"}`} aria-hidden="true" />
+                        <span className="adm-item-texto">
+                          <b>{l.nome}</b>
+                          <span className="small muted">/l/{l.slug}</span>
+                          {!l.ativo && <span className="badge bad">Suspensa</span>}
+                          {sit !== "sem" && <span className={`badge ${SIT_BADGE[sit]}`}>{textoVencimento(l.assinatura_vence, hoje)}</span>}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {visiveis.length === 0 && <p className="small muted">Nenhuma loja com estes filtros.</p>}
+            </>
+          )}
+        </aside>
 
-            <div className="card table-scroll">
-              <table className="data">
-                <thead><tr><th>Loja</th><th>Plano</th><th>Uso</th><th>Assinou em</th><th>Vence</th><th>Valor</th><th>Estado</th><th>Ações</th></tr></thead>
-                <tbody>
-                  {visiveis.map((l) => (
-                    <tr key={l.slug}>
-                      <td data-label="Loja">
-                        <button className="btn sm ghost bold" style={{ padding: 0, justifyContent: "flex-start" }} onClick={() => setFichaSlug(l.slug)} aria-label={`Abrir a ficha de ${l.nome}`}>{l.nome}</button>
-                        <div className="small"><code>/l/{l.slug}</code></div>
-                        <div className="small muted">{backend.local ? "dono simulado" : l.donos.length ? l.donos.join(", ") : "sem dono"}</div>
-                      </td>
-                      <td data-label="Plano">
-                        <button
-                          className="btn sm ghost"
-                          onClick={() => setLimite(l)}
-                          aria-label={`Plano de ${l.nome}: ${PLANOS[l.plano]?.nome ?? l.plano}. Alterar`}
-                          disabled={l.slug === "demo"}
-                        >
-                          {PLANOS[l.plano]?.nome ?? l.plano}{l.slug !== "demo" && <Pencil className="icon" size={14} aria-hidden="true" />}
-                        </button>
-                      </td>
-                      <td className="small" data-label="Uso" style={{ fontVariantNumeric: "tabular-nums" }}>
-                        {temModuloEm(l.modulos, "mesa") ? (
-                          <>
-                            <div style={{ color: l.mesas_usadas >= l.limite_mesas ? "var(--warn-fg)" : undefined }}>Mesas <b>{l.mesas_usadas}</b> / {l.limite_mesas}</div>
-                            <div style={{ color: l.garcons_usados >= l.limite_garcons ? "var(--warn-fg)" : undefined }}>Garçons <b>{l.garcons_usados}</b> / {l.limite_garcons}</div>
-                          </>
-                        ) : <span className="muted">—</span>}
-                      </td>
-                      <td data-label="Assinou em" style={{ fontVariantNumeric: "tabular-nums" }}>{formatData(l.assinatura_inicio, l.moeda)}</td>
-                      <td data-label="Vence"><Vencimento loja={l} hoje={hoje} /></td>
-                      <td data-label="Valor" style={{ fontVariantNumeric: "tabular-nums" }}>
-                        {formatValor(l.assinatura_valor, l.moeda)}
-                        {l.assinatura_valor !== null && l.assinatura_ciclo === "anual" && <div className="small muted">por ano</div>}
-                      </td>
-                      <td data-label="Estado">
-                        <span className={`badge ${l.ativo ? "ok" : "bad"}`}>{l.ativo ? <Check size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}{l.ativo ? "Ativa" : "Suspensa"}</span>
-                      </td>
-                      <td data-label="">
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(130px, 1fr))", gap: 8, minWidth: 290 }}>
-                          <button className="btn sm primary" onClick={() => setFichaSlug(l.slug)}>Ficha</button>
-                          <Link className="btn sm" href={`/l/${l.slug}/dono`} target="_blank">Painel do dono<ExternalLink className="icon" size={15} aria-hidden="true" /></Link>
-                          <button className="btn sm" onClick={() => copiar(`${origin}/l/${l.slug}`)}><Copy className="icon" size={15} aria-hidden="true" />Copiar link</button>
-                          {backend.redefinir && l.donos.length > 0 ? <button className="btn sm" onClick={() => redefinir(l)}><KeyRound className="icon" size={15} aria-hidden="true" />Nova senha</button> : <span />}
-                          {l.slug === "demo" ? <span /> : l.ativo
-                            ? <button className="btn sm solid-danger" onClick={() => setSuspender(l)}><Pause className="icon" size={15} aria-hidden="true" />Suspender</button>
-                            : <button className="btn sm" onClick={() => mudarEstado(l, true)}><Play className="icon" size={15} aria-hidden="true" />Reativar</button>}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {visiveis.length === 0 && <tr><td colSpan={8}><EmptyState title="Nenhuma loja com estes filtros." hint="Mude o plano, a situação ou a pesquisa." /></td></tr>}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </main>
+        <main className="adm-main">
+          {backend.local && <div className="alert info small">Modo local (sem Supabase): as lojas ficam guardadas só neste navegador. Serve para experimentar; para uso real configure o Supabase (ver README).</div>}
+
+          {erro ? (
+            <div className="card"><ErrorState title="Não foi possível carregar as lojas" hint={erro === "Erro inesperado." ? "Verifique a internet e tente de novo." : erro} onRetry={() => void carregar()} /></div>
+          ) : !lojas ? (
+            <div className="card stack" aria-busy="true" aria-label="Carregando"><Skeleton h={22} w="30%" /><Skeleton h={48} /><Skeleton h={48} /><Skeleton h={48} /></div>
+          ) : lojas.length === 0 ? (
+            <div className="card"><EmptyState title="Ainda não há lojas." hint="Crie a primeira."><button className="btn primary" onClick={() => setNova(true)}><Plus className="icon" size={19} aria-hidden="true" />Nova loja</button></EmptyState></div>
+          ) : !loja ? (
+            <>
+              <h1>Lojas</h1>
+              <div className="adm-cartoes" role="group" aria-label="Resumo das assinaturas">
+                <div className="card stack" style={{ gap: 2 }}><span className="small muted">Lojas ativas</span><b className="adm-numero">{conta.ativas}</b></div>
+                <Contador f="breve" n={conta.breve} rotulo="Vencem em 7 dias" tom={conta.breve ? "var(--warn-fg)" : undefined} />
+                <Contador f="atraso" n={conta.atraso} rotulo="Em atraso" tom={conta.atraso ? "var(--danger-fg)" : undefined} />
+                <Contador f="sem" n={conta.sem} rotulo="Sem vencimento" />
+              </div>
+              <p className="muted">Escolha uma loja na lista para ver as informações.</p>
+            </>
+          ) : (
+            <section className="stack adm-detalhe" aria-label={loja.nome} key={loja.slug}>
+              <button type="button" className="btn sm ghost adm-voltar" onClick={() => escolher("")}><ArrowLeft className="icon" size={17} aria-hidden="true" />Todas as lojas</button>
+              <header className="stack" style={{ gap: 6 }}>
+                <div className="row wrap">
+                  <h1>{loja.nome}</h1>
+                  <span className={`badge ${loja.ativo ? "ok" : "bad"}`}>{loja.ativo ? <Check size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}{loja.ativo ? "Ativa" : "Suspensa"}</span>
+                </div>
+                <div><code>/l/{loja.slug}</code></div>
+                <p className="small muted">
+                  Criada em {loja.criado_em ? formatData(loja.criado_em.slice(0, 10), loja.moeda) : "—"}
+                  {" · "}{backend.local ? "dono simulado" : loja.donos.length ? `Dono: ${loja.donos.join(", ")}` : "sem dono"}
+                </p>
+              </header>
+              <div className="row wrap">
+                <Link className="btn sm primary" href={`/l/${loja.slug}/dono`} target="_blank">Painel do dono<ExternalLink className="icon" size={15} aria-hidden="true" /></Link>
+                <button className="btn sm" onClick={() => copiar(`${origin}/l/${loja.slug}`)}><Copy className="icon" size={15} aria-hidden="true" />Copiar link</button>
+                {backend.redefinir && loja.donos.length > 0 && <button className="btn sm" onClick={() => redefinir(loja)}><KeyRound className="icon" size={15} aria-hidden="true" />Nova senha</button>}
+                {loja.slug === "demo" ? null : loja.ativo
+                  ? <button className="btn sm solid-danger adm-suspender" onClick={() => setSuspender(loja)}><Pause className="icon" size={15} aria-hidden="true" />Suspender</button>
+                  : <button className="btn sm" onClick={() => mudarEstado(loja, true)}><Play className="icon" size={15} aria-hidden="true" />Reativar</button>}
+              </div>
+
+              <dl className="adm-cartoes">
+                <div className="card">
+                  <dt>Plano</dt>
+                  <dd>
+                    <button className="btn sm ghost adm-plano" onClick={() => setLimite(loja)} aria-label={`Plano de ${loja.nome}: ${PLANOS[loja.plano]?.nome ?? loja.plano}. Alterar`} disabled={loja.slug === "demo"}>
+                      {PLANOS[loja.plano]?.nome ?? loja.plano}{loja.slug !== "demo" && <Pencil className="icon" size={14} aria-hidden="true" />}
+                    </button>
+                  </dd>
+                </div>
+                {temModuloEm(loja.modulos, "mesa") && (
+                  <div className="card">
+                    <dt>Uso</dt>
+                    <dd className="small">
+                      <div style={{ color: loja.mesas_usadas >= loja.limite_mesas ? "var(--warn-fg)" : undefined }}>Mesas <b>{loja.mesas_usadas}</b> / {loja.limite_mesas}</div>
+                      <div style={{ color: loja.garcons_usados >= loja.limite_garcons ? "var(--warn-fg)" : undefined }}>Garçons <b>{loja.garcons_usados}</b> / {loja.limite_garcons}</div>
+                    </dd>
+                  </div>
+                )}
+                <div className="card"><dt>Assinou em</dt><dd>{formatData(loja.assinatura_inicio, loja.moeda)}</dd></div>
+                <div className="card"><dt>Vence</dt><dd><Vencimento loja={loja} hoje={hoje} /></dd></div>
+                <div className="card">
+                  <dt>Valor</dt>
+                  <dd>{formatValor(loja.assinatura_valor, loja.moeda)}{loja.assinatura_valor !== null && loja.assinatura_ciclo === "anual" && <div className="small muted">por ano</div>}</dd>
+                </div>
+              </dl>
+
+              <FichaLoja loja={loja} backend={backend} hoje={hoje} onMudou={carregar} />
+            </section>
+          )}
+        </main>
+      </div>
 
       {nova && (
         <NovaLoja
@@ -826,8 +846,6 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
           onCriada={(c) => { setNova(false); setCriada(c); void carregar(); }}
         />
       )}
-
-      {ficha && <FichaLoja loja={ficha} backend={backend} hoje={hoje} onClose={() => setFichaSlug(null)} onMudou={carregar} />}
 
       {limite && (
         <PlanoLimites
