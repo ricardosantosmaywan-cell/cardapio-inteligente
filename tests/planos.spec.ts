@@ -51,14 +51,15 @@ test.describe("Planos e módulos (modo local)", () => {
 
     // o administrador passa a loja para o Plano 2 (sem mesa)
     await page.goto("/admin");
-    const linha = page.getByRole("row", { name: /Loja Troca/ });
-    await expect(linha.getByText("Plano 3 · Mesa")).toBeVisible();
+    await page.getByRole("button", { name: "Abrir a ficha de Loja Troca" }).click();
+    const linha = page.getByRole("region", { name: "Loja Troca", exact: true });
+    await expect(linha.getByRole("button", { name: "Plano de Loja Troca: Plano 3 · Mesa. Alterar" })).toBeVisible();
     await page.getByRole("button", { name: /Plano de Loja Troca/ }).click();
     await page.locator("#pl").selectOption("delivery");
     await expect(page.getByText(/Este plano não inclui a Mesa/)).toBeVisible();
     await page.getByRole("button", { name: "Salvar", exact: true }).click();
     await expect(page.getByText("Plano e limites atualizados")).toBeVisible();
-    await expect(linha.getByText("Plano 2 · Delivery completo")).toBeVisible();
+    await expect(linha.getByRole("button", { name: "Plano de Loja Troca: Plano 2 · Delivery completo. Alterar" })).toBeVisible();
 
     // agora a área de mesas está bloqueada
     await page.goto("/l/loja-troca/dono/mesas");

@@ -18,18 +18,15 @@ Registo vivo do projeto. Serve para sabermos, a qualquer momento, **o que existe
 - Fundações 1.1 a 1.5 e 1.8: planos e módulos, lista de lojas com assinatura, fotos, perfil, opções e alergénios, preço no servidor.
 - Tela da cozinha com código por pessoa; venda ao balcão (categoria "Balcão"); forma de pagamento, conta dividida e Caixa do dia (o sistema não processa pagamentos).
 - Migrações aplicadas no banco real, com cópia anterior no esquema `bkp_20261203`.
-
-### Na branch `plano-1-whatsapp` (no GitHub e na pré-visualização, **não publicado**)
-- Plano 1, passos 2.1 a 2.6: cardápio com o desenho de https://pedido.appfood.pt, produto, saco e envio pelo WhatsApp. Só aparece o que o dono preencheu.
-- Passo 2.9: link do cardápio no Perfil e página **Link e QR do cardápio** (QR e cartaz).
-- Sem SQL novo. 92 testes a passar (modo local). Ainda sem pull request.
+- **Plano 1, passos 2.1 a 2.6 e 2.9** (pull request #18, 2026-12-03): cardápio de encomendas pelo WhatsApp, link, QR e cartaz. Sem SQL novo. Cópia anterior do banco real no esquema `bkp_20261203_plano1`.
+- As 3 lojas do site real estão só no plano Mesa: nada mudou para elas.
 
 ### O que falta
 
-**Antes de publicar o Plano 1**
+**Depois de publicar o Plano 1**
 - [x] Testado na pré-visualização, no telemóvel (2026-12-03): oferta do dia; pedido com recolha e com entrega num WhatsApp verdadeiro (pedido mínimo e taxa); produto com opções e observação; "Fechar agora"; link e QR. A secção "Mais pedidos" não foi confirmada à parte.
-- [ ] Abrir o pull request, confirmar os testes e, com o OK do Ricardo, juntar à `main`.
-- [ ] Depois de publicar: escolher o plano de cada loja no `/admin` e preencher o perfil.
+- [x] Pull request #18 com os testes verdes, junto à `main`.
+- [ ] Escolher o plano de cada loja no `/admin` e preencher o perfil.
 
 **Resto do Plano 1**
 - [ ] 2.7 cupões (o modelo de referência tem o campo no saco)
@@ -49,7 +46,7 @@ Registo vivo do projeto. Serve para sabermos, a qualquer momento, **o que existe
 **Arrumações**
 - [ ] Vercel: `SUPABASE_SERVICE_ROLE_KEY` de Preview como **Secret**
 - [ ] Fechar o pull request #9 (o conteúdo já está publicado)
-- [ ] Apagar o esquema `bkp_20261203` quando já não for preciso (pedir OK)
+- [ ] Apagar os esquemas `bkp_20261203`, `bkp_20261203_plano1` e `bkp_20261203_moeda` quando já não forem precisos (pedir OK)
 
 ### Como trabalhamos
 - "Sobe para teste" = commit e push da branch (pré-visualização). "Sobe para o site" = merge na `main`, só com confirmação. Ver [docs/AMBIENTES.md](docs/AMBIENTES.md).
@@ -223,15 +220,15 @@ Tamanhos relativos: P pequeno, M médio, G grande. Documento detalhado (com fich
 - [x] 1.8 Lista de lojas no `/admin` com data da assinatura, dia do vencimento, próximo vencimento, valor e dias em atraso (preenchidos à mão até haver Stripe); filtros, destaque de quem vence em 7 dias; ficha da loja com contacto, notas e histórico (M). Feito, ver Registo de alterações.
 
 ### Fase 2 · Plano 1 (WhatsApp)
-- [x] 2.1 Cabeçalho e faixa de estado (P): feito na branch `plano-1-whatsapp`, por publicar
-- [x] 2.2 Navegação do cardápio (M): feito na branch `plano-1-whatsapp`, por publicar
-- [x] 2.3 Folha do produto (M): feito na branch `plano-1-whatsapp`, por publicar
-- [x] 2.4 Sacola (P): feito na branch `plano-1-whatsapp`, por publicar
-- [x] 2.5 Checkout (M): feito na branch `plano-1-whatsapp`, por publicar
-- [x] 2.6 Envio pelo WhatsApp (P): feito na branch `plano-1-whatsapp`, por publicar
+- [x] 2.1 Cabeçalho e faixa de estado (P): publicado em 2026-12-03
+- [x] 2.2 Navegação do cardápio (M): publicado em 2026-12-03
+- [x] 2.3 Folha do produto (M): publicado em 2026-12-03
+- [x] 2.4 Sacola (P): publicado em 2026-12-03
+- [x] 2.5 Checkout (M): publicado em 2026-12-03
+- [x] 2.6 Envio pelo WhatsApp (P): publicado em 2026-12-03
 - [ ] 2.7 Cupões (P)
 - [ ] 2.8 Estatísticas estimadas (M)
-- [x] 2.9 Divulgar: link, QR e cartaz (P): feito na branch `plano-1-whatsapp`, por publicar
+- [x] 2.9 Divulgar: link, QR e cartaz (P): publicado em 2026-12-03
 - [ ] 2.10 Pré-visualização ao partilhar e PWA (P)
 - [ ] 2.11 Rodapé e canal de vendas (P)
 - [ ] 2.12 Menu do dono no Plano 1 (P)
@@ -305,6 +302,24 @@ Regra: preço, plano e disponibilidade são sempre conferidos no servidor.
 
 Formato: data, o que mudou, onde, e se houve SQL.
 
+### 2026-12-03 · Administração com as lojas ao lado (branch `euro-por-defeito`, **por publicar**)
+- `/admin` redesenhado no modelo do painel da Vercel, com as cores do sistema: lista de lojas à esquerda (pesquisa, filtros e ordem) e, ao escolher uma, as informações ao centro (ações, plano, uso, assinatura, contacto, notas e histórico). Substitui a tabela e a janela "Ficha".
+- A loja escolhida fica no endereço (`/admin#loja`). No telemóvel aparece primeiro o resumo e a lista, depois só a loja escolhida. Sem SQL.
+
+### 2026-12-03 · Euro como escolha inicial em "Nova loja" (branch `euro-por-defeito`, **por publicar**)
+- No `/admin`, a moeda de uma loja nova vem em **Euro (€)**; o Real continua disponível. Sem SQL.
+
+### 2026-12-03 · Portugal primeiro; `hamburger-ze` convertida para euro
+- **Decisão:** o sistema atua agora em Portugal; o Brasil vem depois.
+- **Banco real:** `hamburger-ze` passou de BRL/BR para EUR/PT (`lojas` e `app_state`; a cópia pública sincronizou). Os valores não foram convertidos. Cópia anterior no esquema `bkp_20261203_moeda`.
+- **Verificado:** o cardápio no site real mostra euros e textos de Portugal; os produtos e o resto dos dados ficaram iguais.
+- **Falta:** trocar o WhatsApp da loja, que ainda é um número do Brasil.
+
+### 2026-12-03 · Plano 1 publicado no site real
+- Pull request #18 junto à `main` (commit `cde7f07`); publicação na Vercel concluída com sucesso.
+- Antes: cópia do banco real no esquema `bkp_20261203_plano1`, com contagem de linhas conferida. Sem migração.
+- Verificado no site real: as páginas principais respondem, `/l/main` carrega a loja e `/l/main/pedir` diz que as encomendas não estão ativas (loja só com Mesa), sem erros na consola. Falta experimentar um pedido numa loja real com WhatsApp.
+
 ### 2026-12-03 · Plano 1 testado no telemóvel
 - **Feito na pré-visualização:** oferta do dia, pedidos com recolha e com entrega, pedido mínimo e taxa, produto com opções e observação, "Fechar agora", link e QR. Não apareceu nenhum erro do sistema.
 - **Onde houve dúvidas** (melhorias a decidir, nada alterado no código):
@@ -319,7 +334,7 @@ Formato: data, o que mudou, onde, e se houve SQL.
 - **Verificado:** a pré-visualização chama o Supabase de teste, a loja `maltafood` abre lá e no telemóvel. A `main` e o site real não mudaram.
 - **Falta:** a chave de serviço de Preview como **Secret**; experimentar um pedido real pelo WhatsApp. Ambientes e regras em [docs/AMBIENTES.md](docs/AMBIENTES.md).
 
-### 2026-12-03 · Plano 1, encomendas pelo WhatsApp (branch `plano-1-whatsapp`, **por publicar**)
+### 2026-12-03 · Plano 1, encomendas pelo WhatsApp (branch `plano-1-whatsapp`, publicado nesse dia)
 - **Cardápio** (`/l/<slug>` nas lojas só com WhatsApp; `/l/<slug>/pedir` em qualquer loja com o módulo): capa, logo, aberta ou fechada, morada, entrega e levantamento, pesquisa, categorias, ofertas, mais pedidos.
 - **Desenho:** igual ao modelo de referência https://pedido.appfood.pt (fonte Onest, faixa de estado em 4 colunas, destaque, filtros por categoria, carrossel de mais pedidos, folha do produto e saco numa só folha). A cor principal é a de cada loja. Ainda sem o campo de cupão (passo 2.7).
 - **Pedido:** produto com opções e observação, saco guardado no telemóvel, entrega ou recolha, dados do cliente, forma de pagamento (e troco), taxa e pedido mínimo.

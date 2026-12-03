@@ -27,7 +27,9 @@ async function criarVarias(page: Page) {
   await criarLoja(page, { nome: "Loja Sem Data", inicio: "", vence: "" });
 }
 
-const linhas = (page: Page) => page.locator("tbody tr");
+const linhas = (page: Page) => page.getByRole("list", { name: "Lojas", exact: true }).getByRole("listitem");
+const abrir = (page: Page, nome: string) => page.getByRole("button", { name: `Abrir a ficha de ${nome}` }).click();
+const detalhe = (page: Page, nome: string) => page.getByRole("region", { name: nome, exact: true });
 
 test.describe("Lista de lojas com a assinatura (modo local)", () => {
   test("mostra datas, situação e resumo, com a mais urgente primeiro", async ({ page }) => {
@@ -38,13 +40,19 @@ test.describe("Lista de lojas com a assinatura (modo local)", () => {
     await expect(resumo.getByRole("button", { name: /Em atraso/ })).toContainText("1");
     await expect(resumo.getByRole("button", { name: /Sem vencimento/ })).toContainText("1");
 
-    const atrasada = page.getByRole("row", { name: /Loja Atrasada/ });
-    await expect(atrasada.getByText("5 dias em atraso")).toBeVisible();
-    await expect(atrasada).toContainText(formatData(em(-5), "BRL"));
-    await expect(atrasada).toContainText(formatData(em(-35), "BRL")); // data em que assinou
+    const item = (nome: string) => linhas(page).filter({ hasText: nome });
+    await expect(item("Loja Atrasada").getByText("5 dias em atraso")).toBeVisible();
+    await expect(item("Loja Breve").getByText("vence em 3 dias")).toBeVisible();
+    await expect(item("Loja Em Dia").getByText("vence em 20 dias")).toBeVisible();
+
+    // ao escolher a loja aparecem as informações dela
+    await abrir(page, "Loja Atrasada");
+    const atrasada = detalhe(page, "Loja Atrasada");
+    await expect(atrasada).toContainText(formatData(em(-5), "EUR"));
+    await expect(atrasada).toContainText(formatData(em(-35), "EUR")); // data em que assinou
     await expect(atrasada).toContainText("29,90");
-    await expect(page.getByRole("row", { name: /Loja Breve/ }).getByText("vence em 3 dias")).toBeVisible();
-    await expect(page.getByRole("row", { name: /Loja Em Dia/ }).getByText("vence em 20 dias")).toBeVisible();
+    await page.goBack();
+    await expect(resumo).toBeVisible();
 
     // ordem por vencimento: atraso, breve, em dia, e as sem data no fim
     const ordem = (await linhas(page).allInnerTexts()).map((t) => ["Loja Atrasada", "Loja Breve", "Loja Em Dia", "Loja Sem Data"].find((n) => t.includes(n)));
@@ -74,14 +82,14 @@ test.describe("Lista de lojas com a assinatura (modo local)", () => {
 
   test("a ficha regista pagamento, edita a assinatura e guarda notas e histórico", async ({ page }) => {
     await criarVarias(page);
-    await page.getByRole("button", { name: "Abrir a ficha de Loja Atrasada" }).click();
-    const ficha = page.getByRole("dialog", { name: "Loja Atrasada" });
+    await abrir(page, "Loja Atrasada");
+    const ficha = detalhe(page, "Loja Atrasada");
     await expect(ficha.locator("#fv")).toHaveValue(em(-5));
 
     // registar pagamento: pede confirmação e avança um mês mantendo o dia
     const esperado = proximoVencimento(em(-5), "mensal", Number(em(-35).slice(8, 10)));
     await ficha.getByRole("button", { name: "Registar pagamento" }).click();
-    await expect(ficha.getByText(formatData(esperado, "BRL"), { exact: false }).first()).toBeVisible();
+    await expect(ficha.getByText(formatData(esperado, "EUR"), { exact: false }).first()).toBeVisible();
     await ficha.getByRole("button", { name: "Confirmar" }).click();
     await expect(page.getByText("Pagamento registado").first()).toBeVisible();
     await expect(ficha.locator("#fv")).toHaveValue(esperado);
@@ -106,16 +114,13 @@ test.describe("Lista de lojas com a assinatura (modo local)", () => {
     await ficha.getByRole("button", { name: "Adicionar nota" }).click();
     await expect(ficha.getByRole("region", { name: "Notas internas" })).toContainText("Paga por transferência");
 
-    // fecha e confirma na lista: já não está em atraso e o valor mudou
-    await page.keyboard.press("Escape");
-    const linha = page.getByRole("row", { name: /Loja Atrasada/ });
-    await expect(linha).toContainText("49,90");
-    await expect(linha).not.toContainText("em atraso");
+    // na lista já não está em atraso e o valor mudou
+    await expect(linhas(page).filter({ hasText: "Loja Atrasada" })).not.toContainText("em atraso");
+    await expect(ficha).toContainText("49,90");
 
-    // tudo continua lá depois de recarregar
+    // tudo continua lá depois de recarregar, com a mesma loja aberta
     await page.reload();
-    await page.getByRole("button", { name: "Abrir a ficha de Loja Atrasada" }).click();
-    const de_novo = page.getByRole("dialog", { name: "Loja Atrasada" });
+    const de_novo = detalhe(page, "Loja Atrasada");
     await expect(de_novo.locator("#cn")).toHaveValue("Zé da Loja");
     await expect(de_novo.getByRole("region", { name: "Notas internas" })).toContainText("Paga por transferência");
     await expect(de_novo.getByRole("region", { name: "Histórico" })).toContainText("Contacto atualizado");
@@ -123,8 +128,8 @@ test.describe("Lista de lojas com a assinatura (modo local)", () => {
 
   test("sem vencimento não dá para registar pagamento", async ({ page }) => {
     await criarVarias(page);
-    await page.getByRole("button", { name: "Abrir a ficha de Loja Sem Data" }).click();
-    const ficha = page.getByRole("dialog", { name: "Loja Sem Data" });
+    await abrir(page, "Loja Sem Data");
+    const ficha = detalhe(page, "Loja Sem Data");
     await expect(ficha.getByRole("button", { name: "Registar pagamento" })).toBeDisabled();
     await expect(ficha.getByText("Defina o próximo vencimento")).toBeVisible();
   });
