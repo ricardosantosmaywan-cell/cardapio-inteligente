@@ -130,6 +130,10 @@ export type Perfil = {
   /** cor principal, "#rrggbb" */
   color?: string;
   address?: string;
+  /** identificação do responsável, mostrada na política de privacidade e nos termos */
+  legalName?: string;
+  taxId?: string;
+  privacyEmail?: string;
   /** só dígitos com o indicativo do país, pronto para wa.me (ex.: 351912345678) */
   whatsapp?: string;
   /** 7 itens; o índice é o dia da semana (0 = domingo) */

@@ -663,3 +663,10 @@ table.data tbody tr:hover td { background: var(--surface-2); }
   .adm-voltar { display: inline-flex; }
   .adm-suspender { margin-left: 0; }
 }
+
+/* ---------- Privacidade e termos ---------- */
+.legal { width: 100%; max-width: 720px; margin: 0 auto; padding: 20px 16px 24px; display: flex; flex-direction: column; gap: 22px; line-height: 1.55; overflow-wrap: anywhere; }
+.legal > .btn { align-self: flex-start; }
+.legal section { display: flex; flex-direction: column; gap: 8px; }
+.legal ul { margin: 0; padding-left: 20px; }
+.legal a:not(.btn) { text-decoration: underline; text-underline-offset: 2px; }

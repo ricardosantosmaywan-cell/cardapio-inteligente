@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { Camera } from "lucide-react";
 import { mutate, useDB, useTick } from "@/lib/store";
@@ -19,6 +20,9 @@ type Form = {
   address: string;
   whatsapp: string;
   closedNow: boolean;
+  legalName: string;
+  taxId: string;
+  privacyEmail: string;
   hoursOn: boolean;
   hours: DiaHorario[];
   delivery: { enabled: boolean; min: string; max: string; free: boolean; fee: string; minOrder: string };
@@ -32,6 +36,9 @@ const doPerfil = (e: Perfil): Form => ({
   address: e.address ?? "",
   whatsapp: e.whatsapp ? formataTelefone(e.whatsapp) : "",
   closedNow: !!e.closedNow,
+  legalName: e.legalName ?? "",
+  taxId: e.taxId ?? "",
+  privacyEmail: e.privacyEmail ?? "",
   hoursOn: !!e.hours,
   hours: e.hours ? structuredClone(e.hours) : horariosPadrao(),
   delivery: {
@@ -53,6 +60,9 @@ function paraPerfil(f: Form, base: Perfil, comDelivery: boolean): Perfil | strin
     cover: f.cover,
     color: f.color.trim() || undefined,
     address: f.address,
+    legalName: f.legalName,
+    taxId: f.taxId,
+    privacyEmail: f.privacyEmail,
   };
   if (!comDelivery) return perfil; // sem delivery o resto do perfil fica como está
   perfil.whatsapp = f.whatsapp;
@@ -113,14 +123,16 @@ export default function PerfilDaLoja() {
 
   const guardar = () => {
     setErr("");
-    const base: Perfil = { logo: est.logo, cover: est.cover, color: est.color, address: est.address, whatsapp: est.whatsapp, hours: est.hours, closedNow: est.closedNow, delivery: est.delivery, pickup: est.pickup };
+    const base: Perfil = { logo: est.logo, cover: est.cover, color: est.color, address: est.address, legalName: est.legalName, taxId: est.taxId, privacyEmail: est.privacyEmail, whatsapp: est.whatsapp, hours: est.hours, closedNow: est.closedNow, delivery: est.delivery, pickup: est.pickup };
     const p = paraPerfil(f, base, comDelivery);
     if (typeof p === "string") return setErr(p);
     const r = validaPerfil(p, pais);
     if (!r.ok) return setErr(r.erro);
     const antigas = [est.logo, est.cover];
     mutate((d) => {
-      d.establishment = { name: d.establishment.name, currency: d.establishment.currency, ...r.perfil };
+      // só se troca o perfil: o resto do estabelecimento (cozinha, balcão) fica como está
+      const { name, currency, kitchen, balcao } = d.establishment;
+      d.establishment = { name, currency, ...(kitchen && { kitchen }), ...(balcao && { balcao }), ...r.perfil };
     });
     // as imagens que o perfil tinha e foram trocadas ou removidas deixam de ser precisas
     for (const a of antigas) if (a && a !== r.perfil.logo && a !== r.perfil.cover) void apagarFoto(a);
@@ -239,6 +251,27 @@ export default function PerfilDaLoja() {
             <span className="hint">{pais === "PT" ? "Telemóvel de Portugal." : "DDD e número do Brasil."} É para onde chegam os pedidos dos clientes.</span>
           </div>
         )}
+      </section>
+
+      <section className="card stack" aria-label="Privacidade e termos">
+        <h2>Privacidade e termos</h2>
+        <p className="muted small">Aparecem na política de privacidade e nos termos da sua loja, junto com a morada. Quem abrir o cardápio pode ler.</p>
+        <div className="field">
+          <label htmlFor="perfil-nome-legal">Nome legal (pessoa ou empresa)</label>
+          <input id="perfil-nome-legal" className="input" value={f.legalName} maxLength={120} placeholder="Ex.: Sabores do Zé, Lda." onChange={(e) => setF({ ...f, legalName: e.target.value })} />
+        </div>
+        <div className="field">
+          <label htmlFor="perfil-nif">{pais === "PT" ? "NIF" : "CNPJ ou CPF"}</label>
+          <input id="perfil-nif" className="input" value={f.taxId} maxLength={30} onChange={(e) => setF({ ...f, taxId: e.target.value })} />
+        </div>
+        <div className="field">
+          <label htmlFor="perfil-email-privacidade">E-mail para assuntos de privacidade</label>
+          <input id="perfil-email-privacidade" className="input" type="email" value={f.privacyEmail} maxLength={120} onChange={(e) => setF({ ...f, privacyEmail: e.target.value })} />
+        </div>
+        <div className="row wrap">
+          <Link className="btn sm" href={`/l/${slug}/privacidade`} target="_blank">Ver a política de privacidade</Link>
+          <Link className="btn sm" href={`/l/${slug}/termos`} target="_blank">Ver os termos</Link>
+        </div>
       </section>
 
       {comDelivery && (

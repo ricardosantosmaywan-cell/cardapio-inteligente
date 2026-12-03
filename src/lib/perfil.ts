@@ -131,6 +131,19 @@ export function validaPerfil(p: Perfil, pais: Pais): ResultadoPerfil {
   if (morada) out.address = morada;
   else delete out.address;
 
+  const nomeLegal = (p.legalName ?? "").trim();
+  if (nomeLegal.length > 120) return { ok: false, erro: "O nome legal é muito longo (máximo 120 caracteres)." };
+  if (nomeLegal) out.legalName = nomeLegal;
+  else delete out.legalName;
+  const nif = (p.taxId ?? "").trim();
+  if (nif.length > 30) return { ok: false, erro: "O número de contribuinte é muito longo (máximo 30 caracteres)." };
+  if (nif) out.taxId = nif;
+  else delete out.taxId;
+  const email = (p.privacyEmail ?? "").trim();
+  if (email && (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return { ok: false, erro: "E-mail de contacto inválido." };
+  if (email) out.privacyEmail = email;
+  else delete out.privacyEmail;
+
   if (p.whatsapp && p.whatsapp.trim()) {
     const t = normalizaTelefone(p.whatsapp, pais);
     if (!t.ok) return { ok: false, erro: t.erro };

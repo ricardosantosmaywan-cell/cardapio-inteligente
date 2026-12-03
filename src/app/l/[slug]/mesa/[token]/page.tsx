@@ -1,4 +1,5 @@
 "use client";
+import { LigacoesLegais } from "@/components/legal";
 import { useParams } from "next/navigation";
 import { ReactNode, useMemo, useState } from "react";
 import { Ban, Bell, Check, CircleCheck, Clock, Eye, Flame, Lock, Minus, Plus, Receipt, ShoppingBag, UtensilsCrossed } from "lucide-react";
@@ -109,6 +110,7 @@ function Customer() {
                   <p><b>Para quê:</b> identificar quem está na mesa, entregar os pedidos, fechar a conta e, se necessário, contatar você sobre este atendimento.</p>
                   <p><b>Quem vê:</b> a equipe de {storeName} (garçom e dono) e os outros convidados aprovados da mesa, que veem apenas o seu nome e os pedidos. Os dados não são vendidos nem partilhados para publicidade.</p>
                   <p><b>Os seus direitos ({db.establishment.currency === "EUR" ? "RGPD" : "LGPD"}):</b> pode pedir acesso, correção ou exclusão dos seus dados falando com a equipe de {storeName}. O celular é opcional: sem ele, tudo funciona igual.</p>
+                  <p><LigacoesLegais novaAba /></p>
                 </div>
               </details>
             </span>

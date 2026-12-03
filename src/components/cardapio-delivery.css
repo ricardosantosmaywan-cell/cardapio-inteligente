@@ -175,3 +175,4 @@ body:has(.rf) > .credito { display: none; }
 .rf .rf-enviado h3 { font-size: 20px; }
 .rf .rf-enviado p { font-size: 14px; line-height: 1.5; color: #57504a; }
 .rf-enviado .rf-botao { flex: none; }
+.rf-aceite a { text-decoration: underline; text-underline-offset: 2px; font-weight: 600; }
