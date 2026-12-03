@@ -12,7 +12,7 @@ Dois ambientes separados, para testar sem tocar nas lojas reais.
 ## 1. Supabase de teste (faça primeiro)
 
 1. Em https://supabase.com crie um projeto chamado `appfood-teste`. Região: `eu-west` (Irlanda ou Paris) para Portugal, ou `sa-east-1` (São Paulo) para o Brasil.
-2. **SQL Editor > New query**: cole e corra o conteúdo de `supabase/schema-multiloja.sql`. Pode correr mais de uma vez. Depois corra, do mesmo modo e por esta ordem, `supabase/migracao-planos.sql` (plano, módulos e limite de garçons) `supabase/migracao-assinaturas.sql` (datas da assinatura, contacto, notas e histórico; também restringe as colunas públicas da tabela `lojas`) e `supabase/migracao-fotos.sql` (armazenamento das fotos e quem pode escrever).
+2. **SQL Editor > New query**: cole e corra o conteúdo de `supabase/schema-multiloja.sql`. Pode correr mais de uma vez. Depois corra, do mesmo modo e por esta ordem, `supabase/migracao-planos.sql` (plano, módulos e limite de garçons) `supabase/migracao-assinaturas.sql` (datas da assinatura, contacto, notas e histórico; também restringe as colunas públicas da tabela `lojas`) `supabase/migracao-fotos.sql` (armazenamento das fotos e quem pode escrever), `supabase/migracao-preco-opcoes.sql` (preço com opções calculado no servidor) e `supabase/migracao-cozinha.sql` (tela da cozinha).
 3. **Authentication > Users > Add user**: crie o seu utilizador (e-mail e senha) com "Auto Confirm User" ligado.
 4. No SQL Editor corra, trocando pelo seu e-mail:
    ```sql

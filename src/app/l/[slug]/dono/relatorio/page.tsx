@@ -1,6 +1,40 @@
 "use client";
+import { useState } from "react";
 import { useDB } from "@/lib/store";
+import { caixaDoDia } from "@/lib/pagamento";
 import { locale, money, orderTotal } from "@/lib/utils";
+import { totalVenda, vendasValidas } from "@/lib/balcao";
+
+/** Valor de um campo de data ("AAAA-MM-DD") na hora local. */
+const paraCampo = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+function CaixaDoDia() {
+  const db = useDB();
+  const [campo, setCampo] = useState(() => paraCampo(new Date()));
+  const dia = new Date(`${campo || paraCampo(new Date())}T12:00:00`);
+  const c = caixaDoDia(db, dia);
+  const hoje = dia.toDateString() === new Date().toDateString();
+  return (
+    <section className="card stack" aria-labelledby="cx-titulo">
+      <div className="row between wrap">
+        <h2 id="cx-titulo">Caixa do dia</h2>
+        <input type="date" className="input" style={{ width: 190 }} aria-label="Dia da caixa" value={campo} max={paraCampo(new Date())} onChange={(e) => setCampo(e.target.value)} />
+      </div>
+      <div className="table-scroll">
+        <table className="data">
+          <thead><tr><th>Forma de pagamento</th><th>Mesas</th><th>Balcão</th><th>Total</th></tr></thead>
+          <tbody>
+            {c.linhas.map((l) => (
+              <tr key={l.id}><td data-label="Forma">{l.nome}</td><td data-label="Mesas">{money(l.mesas)}</td><td data-label="Balcão">{money(l.balcao)}</td><td data-label="Total" className="bold">{money(l.mesas + l.balcao)}</td></tr>
+            ))}
+            <tr><td data-label="Forma" className="bold">Total do dia</td><td data-label="Mesas" className="bold">{money(c.mesas)}</td><td data-label="Balcão" className="bold">{money(c.balcao)}</td><td data-label="Total" className="bold">{money(c.total)}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      {hoje && c.porReceber > 0 && <p className="muted small">Em mesas ainda abertas: {money(c.porReceber)} (entra na caixa quando a mesa for fechada).</p>}
+    </section>
+  );
+}
 
 export default function Relatorio() {
   const db = useDB();
@@ -25,6 +59,21 @@ export default function Relatorio() {
     if (t) perTable.set(t.name, (perTable.get(t.name) ?? 0) + orderTotal(o));
   }
 
+  // vendas ao balcão: contam nos produtos mais pedidos e têm o seu quadro por dia
+  const balcao = new Map<string, { n: number; total: number }>();
+  for (const v of vendasValidas(db)) {
+    const day = new Date(v.createdAt).toLocaleDateString(locale());
+    const d = balcao.get(day) ?? { n: 0, total: 0 };
+    d.n += 1;
+    d.total += totalVenda(v);
+    balcao.set(day, d);
+    for (const i of v.items) {
+      const p = perProduct.get(i.productId) ?? { name: i.name, qty: 0 };
+      p.qty += i.qty;
+      perProduct.set(i.productId, p);
+    }
+  }
+
   const top = [...perProduct.values()].sort((a, b) => b.qty - a.qty).slice(0, 8);
   const tables = [...perTable.entries()].sort((a, b) => b[1] - a[1]);
   const max = top[0]?.qty || 1;
@@ -33,9 +82,10 @@ export default function Relatorio() {
     <main className="shell">
       <h1>Relatório simples</h1>
       <p className="muted small">Valores informativos (estimativa), não substituem a faturação do estabelecimento.</p>
+      <CaixaDoDia />
       <div className="grid two">
         <section className="card stack">
-          <h2>Pedidos por dia</h2>
+          <h2>Pedidos das mesas por dia</h2>
           <table className="data">
             <thead><tr><th>Dia</th><th>Pedidos</th><th>Valor estimado</th></tr></thead>
             <tbody>
@@ -44,6 +94,17 @@ export default function Relatorio() {
             </tbody>
           </table>
         </section>
+        {balcao.size > 0 && (
+          <section className="card stack">
+            <h2>Balcão por dia</h2>
+            <table className="data">
+              <thead><tr><th>Dia</th><th>Vendas</th><th>Valor estimado</th></tr></thead>
+              <tbody>
+                {[...balcao.entries()].map(([d, v]) => <tr key={d}><td data-label="Dia">{d}</td><td data-label="Vendas">{v.n}</td><td data-label="Valor estimado">{money(v.total)}</td></tr>)}
+              </tbody>
+            </table>
+          </section>
+        )}
         <section className="card stack">
           <h2>Mesas com mais consumo</h2>
           <table className="data">

@@ -5,7 +5,7 @@
  * escolhas fora do mínimo e do máximo de cada grupo. O servidor aplica a mesma regra (passo 1.5), porque
  * o preço nunca pode vir do ecrã do cliente.
  */
-import type { GrupoOpcoes, Product } from "./types";
+import type { GrupoOpcoes, ItemOpcao, Product } from "./types";
 
 /* ---------------------------------------------------------------- alergénios (os 14 de declaração obrigatória na UE) */
 
@@ -97,6 +97,24 @@ export function validaGrupos(grupos: GrupoOpcoes[] | undefined): string | null {
 export function copiaGrupos(grupos: GrupoOpcoes[], novoId: (prefixo: string) => string): GrupoOpcoes[] {
   return grupos.map((g) => ({ ...g, id: novoId("g"), options: g.options.map((o) => ({ ...o, id: novoId("op") })) }));
 }
+
+/* ---------------------------------------------------------------- escolhas de uma linha */
+
+/** Tira os grupos sem nada escolhido. Devolve `undefined` se não sobrar nada. */
+export function limpaEscolhas(e: Record<string, string[]> | undefined): Record<string, string[]> | undefined {
+  const l = Object.fromEntries(Object.entries(e ?? {}).filter(([, ids]) => ids.length > 0));
+  return Object.keys(l).length ? l : undefined;
+}
+
+/** Chave de uma linha da sacola: o mesmo produto com as mesmas escolhas junta-se; com escolhas diferentes fica à parte. */
+export function chaveLinha(productId: string, e?: Record<string, string[]>): string {
+  const l = limpaEscolhas(e);
+  if (!l) return productId;
+  return `${productId}#${JSON.stringify(Object.keys(l).sort().map((k) => [k, [...l[k]].sort()]))}`;
+}
+
+/** "Médio · + Bacon": as escolhas de um item do pedido, com "+" nas que custam. */
+export const textoOpcoes = (o: readonly ItemOpcao[] | null | undefined) => (o ?? []).map((x) => (x.preco > 0 ? `+ ${x.opcao}` : x.opcao)).join(" · ");
 
 /* ---------------------------------------------------------------- preço de uma linha de pedido */
 

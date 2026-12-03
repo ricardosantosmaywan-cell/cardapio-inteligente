@@ -3,7 +3,7 @@
  * Administração em MODO LOCAL (sem Supabase): as lojas ficam registadas no localStorage
  * deste navegador. Serve para ver e experimentar a tela /admin; não é partilhado entre aparelhos.
  */
-import { makeStoreSeed } from "./seed";
+import { DEMO_ZE_PRODUCTS, DEMO_ZE_SLUG, makeStoreSeed } from "./seed";
 import { isPlanoId, PLANOS, type Modulo, type PlanoId } from "./planos";
 import { completaDia, proximoVencimento, validaAssinatura, type Ciclo, type DadosAssinatura, type EntradaAssinatura } from "./assinatura";
 
@@ -191,6 +191,8 @@ export function createLocal(i: { nome: string; slug: string; moeda: "BRL" | "EUR
     tableNames: Array.from({ length: mesas }, (_, n) => `Mesa ${n + 1}`),
     tokens,
   });
+  // Demonstração "Hamburgueria do Zé": cardápio fictício com fotos (ver seed.ts).
+  if (i.slug === DEMO_ZE_SLUG) seed.products = DEMO_ZE_PRODUCTS;
   localStorage.setItem(`cardapio-db-${i.slug}`, JSON.stringify(seed));
   write([
     normaliza({ slug: i.slug, nome, moeda: i.moeda, ativo: true, criado_em: new Date().toISOString(), limite_mesas: comMesa ? mesas : 1, plano, ...assDados }),

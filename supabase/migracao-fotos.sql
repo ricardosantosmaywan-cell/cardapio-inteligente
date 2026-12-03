@@ -8,12 +8,12 @@
 --   - Ler: qualquer pessoa, pelo endereço público da foto (o cardápio é público). Não há listagem pública.
 --   - Enviar, trocar e apagar: o DONO da própria loja (loja ativa) e o administrador. Nunca o garçom, que não altera o cardápio.
 --   - Cada loja só escreve na sua pasta: o primeiro nível do caminho é o endereço da loja.
---   - Só imagens (JPEG, PNG, WebP) de até 1 MB. A app reduz cada foto para cerca de 100 KB antes de enviar.
+--   - Só imagens (JPEG, PNG, WebP) de até 2 MB. A app reduz cada foto para cerca de 100 KB antes de enviar.
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('fotos', 'fotos', true, 1048576, array['image/jpeg', 'image/png', 'image/webp'])
+values ('fotos', 'fotos', true, 2097152, array['image/jpeg', 'image/png', 'image/webp'])
 on conflict (id) do update
-  set public = true, file_size_limit = 1048576, allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
+  set public = true, file_size_limit = 2097152, allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
 
 -- Quem pode alterar as fotos de uma loja: o administrador, ou o dono da loja enquanto ela está ativa.
 create or replace function app_private.pode_editar_fotos(s text)

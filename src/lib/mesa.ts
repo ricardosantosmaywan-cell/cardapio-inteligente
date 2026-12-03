@@ -15,7 +15,7 @@ import type { Order } from "./types";
 
 export type MesaInfo = { id: string; name: string; billRequestedAt?: number; calledAt?: number };
 export type MesaGuest = { id: string; name: string; status: "pendente" | "aprovado" | "recusado" };
-export type Resultado = { ok: boolean; erro?: string };
+export type Resultado = { ok: boolean; erro?: string; detalhe?: string };
 
 export type MesaView = {
   /** já sabemos se o QR é válido (evita mostrar "QR não reconhecido" enquanto carrega) */
@@ -116,7 +116,7 @@ function useMesaRemote(slug: string, token: string): MesaView {
     table: ok && e!.mesa ? { id: e!.mesa.id, name: e!.mesa.name, billRequestedAt: e!.mesa.billRequestedAt ?? undefined, calledAt: e!.mesa.calledAt ?? undefined } : null,
     guest: ok ? (e!.convidado ?? null) : null,
     session: ok && e!.sessao ? { id: e!.sessao.id, closedAt: e!.sessao.closedAt ?? undefined } : null,
-    orders: ok ? (e!.pedidos ?? []).map((o) => ({ ...o, items: o.items.map((i) => ({ ...i, delivered: i.delivered ?? undefined })) })) : [],
+    orders: ok ? (e!.pedidos ?? []).map((o) => ({ ...o, items: o.items.map((i) => ({ ...i, delivered: i.delivered ?? undefined, options: i.options ?? undefined })) })) : [],
     pending: ok ? (e!.pendentes ?? []) : [],
     join: async (name, phone) => {
       const sb = getSupabase();
@@ -133,7 +133,8 @@ function useMesaRemote(slug: string, token: string): MesaView {
       await refresh();
       return { ok: true };
     },
-    send: (lines, note) => agir("enviar_pedido", { p_linhas: lines.map((l) => ({ id: l.productId, qty: l.qty })), p_nota: note }),
+    send: (lines, note) =>
+      agir("enviar_pedido", { p_linhas: lines.map((l) => ({ id: l.productId, qty: l.qty, ...(l.escolhas ? { escolhas: l.escolhas } : {}) })), p_nota: note }),
     callWaiter: async () => void (await agir("chamar_garcom")),
     requestBill: async () => void (await agir("pedir_conta")),
     decide: async (guestId, aprovar) => void (await agir("decidir_convidado", { p_alvo: guestId, p_aprovar: aprovar })),

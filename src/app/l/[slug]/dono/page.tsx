@@ -1,13 +1,15 @@
 "use client";
 import { useState } from "react";
-import { Plus, X, Check, Camera, ChevronUp, ChevronDown, Star } from "lucide-react";
+import { Plus, X, Check, Camera, ChevronUp, ChevronDown, ImageUp, Star } from "lucide-react";
 import { mutate, useDB } from "@/lib/store";
 import { EmptyState, Modal, ProductThumb, Thumb, useToast } from "@/components/ui";
-import { currencySymbol, money, parseMoney, toMoneyInput, uid } from "@/lib/utils";
-import { apagarFoto, salvarFoto } from "@/lib/fotos";
+import { currencySymbol, kitchenCfg, money, parseMoney, toMoneyInput, uid } from "@/lib/utils";
+import { apagarFoto, applyPhotoMap, countToMigrate, migratePhotos, salvarFoto } from "@/lib/fotos";
+import { REMOTE } from "@/lib/supabase";
 import { useLoja } from "@/components/loja";
 import { ALERGENOS, copiaGrupos, resumoGrupo, validaGrupos } from "@/lib/opcoes";
-import type { GrupoOpcoes, Product } from "@/lib/types";
+import { balcaoLigado } from "@/lib/balcao";
+import type { Category, GrupoOpcoes, Product } from "@/lib/types";
 
 /** No formulário os números são texto (o dono escreve "1,50"); só viram números ao guardar. */
 type OpcaoDraft = { id: string; name: string; price: string };
@@ -16,7 +18,7 @@ type GrupoDraft = { id: string; name: string; min: string; max: string; options:
 /** `fotoOriginal`: a foto que o produto já tinha ao abrir. Serve para apagar do armazenamento a que for trocada ou descartada. */
 type Draft = {
   id?: string; name: string; description: string; price: string; categoryId: string; emoji: string; photo?: string; fotoOriginal?: string; available: boolean;
-  featured: boolean; allergens: string[]; allergenNote: string; grupos: GrupoDraft[];
+  featured: boolean; allergens: string[]; allergenNote: string; grupos: GrupoDraft[]; skipKitchen?: boolean;
 };
 
 const paraDraft = (gs?: GrupoOpcoes[]): GrupoDraft[] =>
@@ -42,6 +44,17 @@ function deDraft(gs: GrupoDraft[]): GrupoOpcoes[] | string {
   return out;
 }
 
+/** Categorias dos menus. Com a cozinha ligada vêm separadas, para quem regista saber onde pôr cada produto. */
+function OpcoesCategorias({ cats, cozinha, balcao }: { cats: Category[]; cozinha: boolean; balcao: boolean }) {
+  const opcoes = (l: Category[]) => l.map((c) => <option key={c.id} value={c.id}>{c.name}</option>);
+  if (!cozinha) return <>{opcoes(cats)}</>;
+  const grupos = [
+    { titulo: "Vão para a cozinha", lista: cats.filter((c) => !c.skipKitchen) },
+    { titulo: balcao ? "Balcão (não vão para a cozinha)" : "Não vão para a cozinha", lista: cats.filter((c) => c.skipKitchen) },
+  ];
+  return <>{grupos.filter((g) => g.lista.length > 0).map((g) => <optgroup key={g.titulo} label={g.titulo}>{opcoes(g.lista)}</optgroup>)}</>;
+}
+
 export default function Produtos() {
   const db = useDB();
   const { slug } = useLoja();
@@ -53,8 +66,23 @@ export default function Produtos() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [err, setErr] = useState("");
   const [copiarDe, setCopiarDe] = useState("");
+  const [migra, setMigra] = useState<{ done: number; total: number } | null>(null);
+  const porMigrar = REMOTE ? countToMigrate(db) : 0;
+
+  const moverFotos = async () => {
+    setMigra({ done: 0, total: porMigrar });
+    try {
+      const r = await migratePhotos(db, slug, (m) => mutate((d) => applyPhotoMap(d, m)), (done, total) => setMigra({ done, total }));
+      const kb = (n: number) => Math.round(n / 1024);
+      toast.show(`${r.moved} foto(s) no armazenamento. Dados da loja: ${kb(r.bytesBefore)} KB → ${kb(r.bytesAfter)} KB`);
+    } catch (e) {
+      toast.show(`Nada foi alterado. ${(e as Error).message}`);
+    }
+    setMigra(null);
+  };
 
   const cats = [...db.categories].sort((a, b) => a.order - b.order);
+  const cozinhaOn = kitchenCfg(db).enabled;
   const list = db.products.filter(
     (p) => (!cat || p.categoryId === cat) && p.name.toLowerCase().includes(q.toLowerCase()),
   );
@@ -70,7 +98,7 @@ export default function Produtos() {
     setDraft({
       id: p.id, name: p.name, description: p.description, price: toMoneyInput(p.price), categoryId: p.categoryId, emoji: p.emoji,
       photo: p.photo, fotoOriginal: p.photo, available: p.available,
-      featured: !!p.featured, allergens: p.allergens ?? [], allergenNote: p.allergenNote ?? "", grupos: paraDraft(p.optionGroups),
+      featured: !!p.featured, allergens: p.allergens ?? [], allergenNote: p.allergenNote ?? "", grupos: paraDraft(p.optionGroups), skipKitchen: p.skipKitchen,
     });
   };
 
@@ -144,6 +172,7 @@ export default function Produtos() {
         allergens: draft.allergens.length ? ALERGENOS.filter((a) => draft.allergens.includes(a.id)).map((a) => a.id) : undefined,
         allergenNote: draft.allergenNote.trim() || undefined,
         optionGroups: grupos.length ? grupos : undefined,
+        skipKitchen: draft.skipKitchen,
       };
       if (draft.id) Object.assign(d.products.find((p) => p.id === draft.id)!, data);
       else d.products.push({ id: uid("p"), ...data });
@@ -160,11 +189,23 @@ export default function Produtos() {
         <h1>Produtos</h1>
         <button className="btn primary" onClick={openNew}><Plus className="icon" size={18} aria-hidden="true" /> Novo produto</button>
       </div>
+      {porMigrar > 0 && (
+        <div className="notice warn" role="status">
+          <span className="ic"><ImageUp size={24} aria-hidden="true" /></span>
+          <div className="body">
+            <b>{porMigrar} {porMigrar === 1 ? "foto está guardada" : "fotos estão guardadas"} dentro dos dados da loja</b>
+            <span>Isto deixa o cardápio pesado. Mova-as para o armazenamento: nenhuma foto se perde e, se algo falhar, nada é alterado.</span>
+          </div>
+          <button className="btn primary" onClick={() => void moverFotos()} disabled={!!migra}>
+            {migra ? `A mover… ${migra.done}/${migra.total}` : "Mover fotos para o armazenamento"}
+          </button>
+        </div>
+      )}
       <div className="row wrap">
         <input className="input grow" style={{ minWidth: 200 }} placeholder="Pesquisar produto…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Pesquisar produto" />
         <select className="select" style={{ width: 220 }} value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filtrar por categoria">
           <option value="">Todas as categorias</option>
-          {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          <OpcoesCategorias cats={cats} cozinha={cozinhaOn} balcao={balcaoLigado(db)} />
         </select>
       </div>
 
@@ -178,8 +219,9 @@ export default function Produtos() {
                 <td className="cel-nome" data-label="">
                   <div className="bold">{p.name}</div>
                   <div className="small muted">{p.description}</div>
-                  {(p.featured || p.optionGroups?.length || p.allergens?.length || p.allergenNote) && (
+                  {(p.featured || p.optionGroups?.length || p.allergens?.length || p.allergenNote || (cozinhaOn && p.skipKitchen !== undefined)) && (
                     <div className="row wrap" style={{ gap: 6, marginTop: 4 }}>
+                      {cozinhaOn && p.skipKitchen !== undefined && <span className="badge">{p.skipKitchen ? "Não passa pela cozinha" : "Passa pela cozinha"}</span>}
                       {p.featured && <span className="badge brand"><Star className="icon" size={13} aria-hidden="true" /> Mais pedidos</span>}
                       {!!p.optionGroups?.length && <span className="badge">{p.optionGroups.length} {p.optionGroups.length === 1 ? "grupo de opções" : "grupos de opções"}</span>}
                       {(!!p.allergens?.length || !!p.allergenNote) && <span className="badge info">Alergénios</span>}
@@ -226,10 +268,26 @@ export default function Produtos() {
             <div className="field grow"><label htmlFor="pp">Preço ({currencySymbol()})</label><input id="pp" className="input" inputMode="decimal" placeholder="12,50" value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} /></div>
             <div className="field grow"><label htmlFor="pc">Categoria</label>
               <select id="pc" className="select" value={draft.categoryId} onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })}>
-                {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                <OpcoesCategorias cats={cats} cozinha={cozinhaOn} balcao={balcaoLigado(db)} />
               </select>
             </div>
           </div>
+          {cozinhaOn && (
+            <div className="field">
+              <label htmlFor="pcz">Cozinha</label>
+              <select
+                id="pcz"
+                className="select"
+                value={draft.skipKitchen === undefined ? "" : draft.skipKitchen ? "nao" : "sim"}
+                onChange={(e) => setDraft({ ...draft, skipKitchen: e.target.value === "" ? undefined : e.target.value === "nao" })}
+              >
+                <option value="">Como a categoria ({db.categories.find((c) => c.id === draft.categoryId)?.skipKitchen ? "não passa" : "passa"})</option>
+                <option value="nao">Não passa: já está pronto</option>
+                <option value="sim">Passa: é feito na cozinha</option>
+              </select>
+              <span className="hint">O que não passa pela cozinha pode vender-se ao balcão.</span>
+            </div>
+          )}
           <label className="row"><input type="checkbox" checked={draft.available} onChange={(e) => setDraft({ ...draft, available: e.target.checked })} /> Disponível hoje</label>
           <label className="row"><input type="checkbox" checked={draft.featured} onChange={(e) => setDraft({ ...draft, featured: e.target.checked })} /> Mais pedidos (aparece em destaque no cardápio)</label>
 
