@@ -148,7 +148,7 @@ function NovaLoja({ backend, onClose, onCriada }: { backend: Backend; onClose: (
   const [nome, setNome] = useState("");
   const [slug, setSlug] = useState("");
   const [slugManual, setSlugManual] = useState(false);
-  const [moeda, setMoeda] = useState<"BRL" | "EUR">("BRL");
+  const [moeda, setMoeda] = useState<"BRL" | "EUR">("EUR"); // o mercado atual é Portugal
   const [plano, setPlano] = useState<PlanoId>("mesa");
   const [mesas, setMesas] = useState("5");
   const [email, setEmail] = useState("");
@@ -208,8 +208,8 @@ function NovaLoja({ backend, onClose, onCriada }: { backend: Backend; onClose: (
           <div className="field grow">
             <label htmlFor="lm">Moeda</label>
             <select id="lm" className="select" value={moeda} onChange={(e) => setMoeda(e.target.value as "BRL" | "EUR")}>
-              <option value="BRL">Real (R$)</option>
               <option value="EUR">Euro (€)</option>
+              <option value="BRL">Real (R$)</option>
             </select>
           </div>
           {comMesa && (
