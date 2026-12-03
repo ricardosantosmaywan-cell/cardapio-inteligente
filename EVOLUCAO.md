@@ -126,6 +126,37 @@ A ordem em que vamos construir. Marcar `[x]` quando o passo estiver feito **e ve
 
 ---
 
+## Pedido: entrada na cozinha por código curto (2026-12-03, construído, por publicar)
+
+Pedido do Ricardo: em vez de e-mail e senha, cada pessoa da cozinha entra com um código curto e vê-se quem está de serviço. Exemplo: "está a Maria (2345); a Maria sai e entra o Paulo (2212)".
+
+Como ficou:
+- O dono cria cada pessoa com **nome e código de 4 dígitos** (sem e-mail); pode trocar o código ou desativar a pessoa.
+- O **tablet da cozinha é autorizado uma vez** pelo dono. Os códigos só funcionam em tablets autorizados.
+- Ecrã "Quem está na cozinha?"; depois mostra o nome e o botão "Trocar de pessoa".
+- Cada "pronto" fica registado com o nome; o dono vê os turnos (quem, desde quando, até quando).
+- Segurança: códigos guardados cifrados, únicos por loja, bloqueio após várias tentativas erradas, tudo conferido no servidor.
+
+Os acessos de cozinha com e-mail e senha continuam a funcionar.
+
+---
+
+## Pedido: venda ao balcão (2026-12-03, construído, por publicar)
+
+Decisão do Ricardo: o balcão é para quem passa pouco tempo (uma imperial, tabaco). Não abre mesa, não precisa de cardápio no telemóvel, o funcionário atende e finaliza logo, e **nunca vai para a cozinha**. Quem quer algo da cozinha abre uma mesa.
+
+Como ficou:
+- O dono liga em **Equipe › Venda ao balcão**. Ao ligar, é criada a categoria **Balcão** (não passa pela cozinha). O cardápio da mesa deixou de mostrar categorias sem produtos.
+- No ecrã das mesas, botão **Venda ao balcão**: tocar nos produtos e **Finalizar**. Dá para anular uma venda enganada.
+- Com a tela da cozinha ligada, só se vende ao balcão o que não passa pela cozinha. Decide a categoria e, em cada produto, o campo **Cozinha** pode mudar isso (coxinhas e pastéis de nata já prontos dentro de "Lanches"). Sem cozinha, todos os produtos. Em Produtos, os menus de categorias vêm separados entre cozinha e balcão.
+- O pagamento é fora do sistema: marca-se só a forma, e esse toque finaliza a venda. As vendas aparecem no relatório (Balcão por dia e Caixa do dia).
+
+---
+
+## Decisão: o sistema não processa pagamentos (2026-12-03)
+
+É um sistema de gestão. O garçom recebe o valor, marca a forma (MB Way, Multibanco, Numerário, Transferência) e fecha a mesa; no balcão é igual. Construído, por publicar, junto com a **Caixa do dia** no relatório. A conta de uma mesa pode ser dividida por várias formas (o balcão mantém um só toque).
+
 ## Roteiro
 
 Tamanhos relativos: P pequeno, M médio, G grande. Documento detalhado (com ficheiros a mexer e critério de pronto): https://claude.ai/artifact/1pYbasqvxRaAEtQ2M9SUBG
@@ -176,10 +207,10 @@ Tamanhos relativos: P pequeno, M médio, G grande. Documento detalhado (com fich
 
 ### Fase 4 · Plano 3 (Mesa)
 - [ ] 4.1 Pedidos da mesa fora do JSON (M)
-- [ ] 4.2 Fechar a mesa com pagamento e divisão (M)
+- [x] 4.2 Fechar a mesa com a forma de pagamento (M): forma, divisão da conta e caixa do dia
 - [ ] 4.3 Opções no pedido à mesa (M): a escolha simples já foi feita no 1.5; falta a folha completa do produto (partilhada com o 2.3)
 - [ ] 4.4 Relatório unificado (P)
-- [ ] 4.5 Tela de cozinha (M)
+- [x] 4.5 Tela de cozinha (M): junta ao trabalho novo e com código por pessoa (branch `juntar-cozinha`, por publicar)
 - [ ] 4.6 Combo Delivery + Mesa (P)
 
 ### Fase 5 · Cadastro e cobrança da mensalidade
@@ -227,6 +258,31 @@ Regra: preço, plano e disponibilidade são sempre conferidos no servidor.
 ## Registo de alterações
 
 Formato: data, o que mudou, onde, e se houve SQL.
+
+### 2026-12-03 · Venda rápida ao balcão (branch `juntar-cozinha`, **por publicar**)
+- Ecrã `/l/<slug>/garcom/balcao`, interruptor em Equipe e quadro no relatório. As vendas ficam em `vendas`, à parte dos pedidos das mesas. A marca "Cozinha" por produto mudou a função `item_cozinha` em `migracao-cozinha.sql` (já aplicada no `appfood-teste`).
+- Verificado: 84 testes no navegador (modo local). Falta experimentar ligado ao Supabase, com o login do Ricardo.
+
+### 2026-12-03 · Cozinha junta ao trabalho novo, com código por pessoa (branch `juntar-cozinha`, **por publicar**)
+- **Junção:** a tela da cozinha e o aviso de privacidade (PRs #8 e #9) juntos aos passos 1.1 a 1.5. A cozinha faz parte dos planos com mesas, vê as opções escolhidas (sem preços) e as fotos usam uma só implementação, com o botão "Mover fotos para o armazenamento".
+- **Código por pessoa:** o dono cria pessoas (nome e 4 números) em Equipe e autoriza o tablet; no tablet entra-se pelo código, com "Trocar de pessoa". Cada "pronto" fica com o nome; o dono vê os turnos. 5 erros fazem esperar 5 minutos; turno esquecido fecha ao fim de 16 horas.
+- **SQL:** `migracao-cozinha.sql` e `migracao-cozinha-codigo.sql` (substituem `cozinha.sql`, `cozinha-v2.sql` e `fotos-storage.sql`). O limite de ficheiro das fotos passou a 2 MB, como no site real.
+- **Verificado:** 82 testes no navegador (modo local) e compilação de produção; no `appfood-teste`, pedido com opções até "pronto" com o nome, código errado, chave inventada e recusa de acesso às tabelas e à gestão sem login (os dados de teste foram apagados no fim).
+- **Não verificado:** os ecrãs do dono e do tablet ligados ao Supabase (precisam do login do Ricardo).
+- **Site real:** nada mudou. Antes de publicar: cópia de segurança do banco real e, por esta ordem, `migracao-planos`, `migracao-assinaturas`, `migracao-fotos`, `migracao-preco-opcoes`, `migracao-cozinha` e `migracao-cozinha-codigo`.
+
+### 2026-12-03 · Tela da cozinha publicada no site real
+- **Ação:** na Vercel, **Promote to Production** do commit `c290641` (branch `cozinha-fotos-demo`, PR #9). Nova publicação de produção `GyBeNkiwg`. O banco não foi alterado (já tinha as migrações da cozinha).
+- **Verificado sem login:** `/l/hamburgueria-do-ze/cozinha` responde 200, o cartão "Cozinha" aparece na entrada da Hamburgueria do Zé sem erros na consola, as outras páginas respondem e o site usa o banco real.
+- **Não verificado:** a tela da cozinha por dentro (precisa de login) e um pedido a passar por ela.
+- **Estado atual:** o site real corre o código da branch `cozinha-fotos-demo`, que **ainda não está na `main`**. Qualquer merge na `main` substitui-o e tira a cozinha. Próximo passo: juntar os PRs #8 e #9 ao trabalho novo, sem publicar, e testar no `appfood-teste`.
+
+### 2026-12-03 · Site publicado reposto para a versão de 21 de novembro
+- **Problema:** a `main` publica no site real (`cardapio-inteligente-sooty.vercel.app`, banco `cardapio-tasca-do-largo`). Os passos 1.1 a 1.4 foram integrados sem as migrações nesse banco, que continua só com as colunas originais.
+- **Ação:** na Vercel, **Promote** da publicação de produção `75e98fc` (merge do PR #6, 21 nov). O banco não foi alterado.
+- **Verificado:** o site já não tem o código novo (rotas novas dão 404), `/admin` e as lojas respondem 200, a página da Hamburgueria do Zé carrega sem erros na consola. Não foi feito login.
+- **Atenção:** qualquer novo merge na `main` volta a publicar o código novo. **Não fazer merge (incluindo o #16) até:** juntar os PRs #8 (aviso de privacidade) e #9 (tela da cozinha), escrever uma migração que respeite a cozinha, testar no `appfood-teste`, fazer cópia de segurança e atualizar o banco real.
+- Nota: a tela da cozinha (PR #9) só existiu como pré-visualização, nunca em produção.
 
 ### 2026-12-02 · Passo 1.5: preço com opções calculado no servidor (branch `fase-1-5-preco-servidor`, em pull request)
 **Banco** (`supabase/migracao-preco-opcoes.sql`, aplicado no `appfood-teste`; correr depois de `migracao-fotos.sql`)

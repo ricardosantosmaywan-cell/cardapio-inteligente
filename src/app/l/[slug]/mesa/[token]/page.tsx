@@ -1,14 +1,14 @@
 "use client";
 import { useParams } from "next/navigation";
 import { ReactNode, useMemo, useState } from "react";
-import { Ban, Bell, Check, Clock, Eye, Lock, Minus, Plus, Receipt, ShoppingBag, UtensilsCrossed } from "lucide-react";
+import { Ban, Bell, Check, CircleCheck, Clock, Eye, Flame, Lock, Minus, Plus, Receipt, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { useDB, useTick, type CartLine } from "@/lib/store";
 import { useMesa } from "@/lib/mesa";
 import { ClientOnly, EmptyState, ProductThumb, Thumb, useToast } from "@/components/ui";
 import { Logo, RequerModulo, useLoja } from "@/components/loja";
 import { chaveLinha, precoLinha, textoAlergenos, textoOpcoes, type Escolhas } from "@/lib/opcoes";
 import { EscolherProduto } from "@/components/escolher-produto";
-import { hhmm, ago, itemDelivered, money, offerLive, orderTotal } from "@/lib/utils";
+import { hhmm, ago, inKitchen, itemDelivered, kitchenStatus, money, offerLive, orderTotal } from "@/lib/utils";
 
 const STATUS_LABEL = { enviado: "Enviado", visto: "Visto pelo garçom", entregue: "Entregue" } as const;
 const STATUS_BADGE = { enviado: "warn", visto: "info", entregue: "ok" } as const;
@@ -46,7 +46,10 @@ function Customer() {
 
   const storeName = db.establishment.name;
 
-  const categories = useMemo(() => [...db.categories].sort((a, b) => a.order - b.order), [db.categories]);
+  const categories = useMemo(
+    () => db.categories.filter((c) => db.products.some((p) => p.categoryId === c.id)).sort((a, b) => a.order - b.order),
+    [db.categories, db.products],
+  );
   const offers = useMemo(
     () => db.offers.filter((o) => offerLive(o)).sort((a, b) => a.order - b.order),
     [db.offers],
@@ -97,8 +100,17 @@ function Customer() {
           <div className="note">
             <Lock size={16} aria-hidden="true" />
             <span>
-              [Espaço reservado para o aviso de privacidade — texto legal por definir.] Recolhemos apenas o nome e, se
-              quiser, o celular. Não usamos o celular para marketing.
+              Pedimos o seu nome e, se quiser, o celular, só para atender a sua mesa. O celular não é usado para marketing.{" "}
+              <details style={{ marginTop: 6 }}>
+                <summary style={{ cursor: "pointer", fontWeight: 600 }}>Aviso de privacidade</summary>
+                <div className="stack" style={{ gap: 6, marginTop: 6 }}>
+                  <p><b>Quem trata os dados:</b> {storeName}, responsável pelo atendimento. O sistema Cardápio inteligente guarda os dados em nome do estabelecimento.</p>
+                  <p><b>Quais dados:</b> o seu nome, o celular (opcional) e o que pedir nesta mesa.</p>
+                  <p><b>Para quê:</b> identificar quem está na mesa, entregar os pedidos, fechar a conta e, se necessário, contatar você sobre este atendimento.</p>
+                  <p><b>Quem vê:</b> a equipe de {storeName} (garçom e dono) e os outros convidados aprovados da mesa, que veem apenas o seu nome e os pedidos. Os dados não são vendidos nem partilhados para publicidade.</p>
+                  <p><b>Os seus direitos ({db.establishment.currency === "EUR" ? "RGPD" : "LGPD"}):</b> pode pedir acesso, correção ou exclusão dos seus dados falando com a equipe de {storeName}. O celular é opcional: sem ele, tudo funciona igual.</p>
+                </div>
+              </details>
             </span>
           </div>
         </form>
@@ -373,10 +385,18 @@ function Customer() {
               <div key={o.id} className="card order-card">
                 <div className="head">
                   <span><b>{o.author}</b> <span className="muted small">{hhmm(o.createdAt)} · {ago(o.createdAt)}</span></span>
-                  <span className={`badge ${STATUS_BADGE[o.status]}`}>
-                    {o.status === "entregue" ? <Check size={14} aria-hidden="true" /> : o.status === "visto" ? <Eye size={14} aria-hidden="true" /> : <Clock size={14} aria-hidden="true" />}
-                    {STATUS_LABEL[o.status]}
-                  </span>
+                  {(() => {
+                    // Com a cozinha ligada, o cliente vê "Em preparação" e "Pronto" até o garçom entregar.
+                    const k = o.status !== "entregue" && inKitchen(db, o) ? kitchenStatus(o) : null;
+                    if (k === "preparo") return <span className="badge info" role="status"><Flame size={14} aria-hidden="true" />Em preparação</span>;
+                    if (k === "pronto") return <span className="badge ok" role="status"><CircleCheck size={14} aria-hidden="true" />Pronto, já vai para a mesa</span>;
+                    return (
+                      <span className={`badge ${STATUS_BADGE[o.status]}`}>
+                        {o.status === "entregue" ? <Check size={14} aria-hidden="true" /> : o.status === "visto" ? <Eye size={14} aria-hidden="true" /> : <Clock size={14} aria-hidden="true" />}
+                        {STATUS_LABEL[o.status]}
+                      </span>
+                    );
+                  })()}
                 </div>
                 {o.items.map((i) => (
                   <div key={i.id} className={`line${i.cancelled ? " cancelled" : ""}`}>

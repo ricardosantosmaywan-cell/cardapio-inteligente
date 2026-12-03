@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { makeSeed, makeStoreSeed, SEED_VERSION } from "./seed";
-import type { DB, Guest, Order, OrderItem, Product } from "./types";
+import type { DB, FormaPagamento, Guest, KitchenConfig, KitchenStatus, Order, OrderItem, Parcela, Product } from "./types";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase, REMOTE } from "./supabase";
-import { itemDelivered, offerLive, openSession, token, uid, withIds } from "./utils";
+import { itemDelivered, offerLive, openSession, token, uid, withIds, sessionTotal } from "./utils";
 import { limpaEscolhas, precoLinha, type Escolhas } from "./opcoes";
+import { vendeAoBalcao } from "./balcao";
 
 /**
  * Base de dados, por loja. Com NEXT_PUBLIC_SUPABASE_URL/ANON_KEY definidos há duas camadas:
@@ -437,6 +438,48 @@ export function sendOrder(
   return ok;
 }
 
+/* ---------- Balcão ---------- */
+
+/** Regista uma venda ao balcão. Devolve false se algum produto esgotou ou já não se vende ao balcão. */
+export function venderAoBalcao(lines: CartLine[], pagamento: FormaPagamento): boolean {
+  let ok = true;
+  mutate((db) => {
+    const items: OrderItem[] = [];
+    for (const l of lines) {
+      const p = db.products.find((x) => x.id === l.productId);
+      const preco = p && vendeAoBalcao(db, p) ? precoLinha(p, l.escolhas) : null;
+      if (!p || !preco?.ok) {
+        ok = false;
+        return;
+      }
+      items.push({ id: uid("i"), productId: p.id, name: p.name, price: preco.total, qty: l.qty, cancelled: false, ...(preco.escolhidas.length ? { options: preco.escolhidas } : {}) });
+    }
+    if (!items.length) {
+      ok = false;
+      return;
+    }
+    (db.vendas ??= []).push({ id: uid("vd"), createdAt: Date.now(), items, pagamento });
+  });
+  return ok;
+}
+
+/** Venda registada por engano: sai das contas, mas continua guardada. */
+export const anularVenda = (id: string) =>
+  mutate((db) => {
+    const v = db.vendas?.find((x) => x.id === id);
+    if (v && !v.anuladaEm) v.anuladaEm = Date.now();
+  });
+
+/** Só o dono: liga ou desliga a venda ao balcão. Ao ligar, fica pronta a categoria "Balcão" (fora da cozinha). */
+export const ligarBalcao = (enabled: boolean) =>
+  mutate((db) => {
+    db.establishment.balcao = { enabled };
+    if (enabled && !db.categories.some((c) => /^balc[aã]o$/i.test(c.name.trim()))) {
+      const order = Math.max(0, ...db.categories.map((c) => c.order)) + 1;
+      db.categories.push({ id: uid("c"), name: "Balcão", order, skipKitchen: true });
+    }
+  });
+
 export const requestBill = (tableId: string) =>
   mutate((db) => {
     const t = db.tables.find((x) => x.id === tableId);
@@ -517,16 +560,32 @@ export const openTableSession = (tableId: string) =>
     db.sessions.push({ id: uid("s"), tableId, openedAt: Date.now() });
   });
 
-export const closeTable = (tableId: string) =>
+/**
+ * `pagamento`: a forma usada para a conta toda, ou as parcelas de uma conta dividida (em falta só quando não houve consumo).
+ * Devolve false, sem fechar, se as parcelas já não somarem o total (entrou um pedido entretanto).
+ */
+export function closeTable(tableId: string, pagamento?: FormaPagamento | Parcela[]): boolean {
+  let ok = true;
   mutate((db) => {
     const t = db.tables.find((x) => x.id === tableId);
     const s = openSession(db, tableId);
-    if (s) s.closedAt = Date.now();
+    if (s) {
+      const total = sessionTotal(db, s.id);
+      if (Array.isArray(pagamento) && pagamento.reduce((n, p) => n + p.valor, 0) !== total) {
+        ok = false;
+        return;
+      }
+      s.closedAt = Date.now();
+      if (pagamento && total > 0) s.pagamentos = Array.isArray(pagamento) ? pagamento : [{ forma: pagamento, valor: total }];
+    }
+    ok = true;
     if (t) {
       t.billRequestedAt = undefined;
       t.calledAt = undefined;
     }
   });
+  return ok;
+}
 
 export const renewQr = (tableId: string) =>
   mutate((db) => {
@@ -540,9 +599,56 @@ export const setAvailable = (productId: string, available: boolean) =>
     if (p) p.available = available;
   });
 
+/* ---------- Cozinha ---------- */
+
+/** Mesma regra da função cozinha_marcar no Supabase (usada no modo local). */
+export const setKitchenStatus = (orderId: string, estado: KitchenStatus, quem?: string) =>
+  mutate((db) => {
+    if (db.establishment.kitchen?.enabled !== true) return;
+    const o = db.orders.find((x) => x.id === orderId);
+    if (!o || o.status === "entregue") return;
+    const agora = Date.now();
+    const antes = o.kitchen ?? "novo";
+    if (antes === estado) return;
+    o.kitchen = estado;
+    if (estado === "novo") {
+      delete o.prepStartedAt;
+      delete o.readyAt;
+      delete o.prepBy;
+      delete o.readyBy;
+    } else if (estado === "preparo") {
+      o.prepStartedAt ??= agora;
+      delete o.readyAt;
+      delete o.readyBy;
+      if (antes === "novo" && quem) o.prepBy = quem;
+    } else {
+      o.prepStartedAt ??= agora;
+      o.readyAt = agora;
+      if (quem) o.readyBy = quem;
+      else delete o.readyBy;
+    }
+  });
+
+/** Só o dono: liga ou desliga a tela da cozinha e define o limite de espera. */
+export const setKitchenConfig = (cfg: KitchenConfig) =>
+  mutate((db) => {
+    // Primeira vez que liga: as categorias "Bebidas" ficam fora da cozinha (o dono muda em Categorias).
+    if (cfg.enabled && !db.establishment.kitchen) {
+      for (const c of db.categories) if (c.skipKitchen === undefined && /bebida/i.test(c.name)) c.skipKitchen = true;
+    }
+    db.establishment.kitchen = { enabled: cfg.enabled, alertMin: Math.min(120, Math.max(1, Math.round(cfg.alertMin))) };
+  });
+
+/** Só o dono: os produtos desta categoria passam (ou não) pela tela da cozinha. */
+export const setCategoryKitchen = (categoryId: string, vaiParaCozinha: boolean) =>
+  mutate((db) => {
+    const c = db.categories.find((x) => x.id === categoryId);
+    if (c) c.skipKitchen = !vaiParaCozinha;
+  });
+
 /* ---------- Papel (login simulado) ---------- */
 
-export type Role = "garcom" | "dono";
+export type Role = "garcom" | "dono" | "cozinha";
 const RKEY = "cardapio-mock-role";
 export const getRole = (): Role | null => {
   try {

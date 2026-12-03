@@ -1,6 +1,7 @@
 export type Currency = "BRL" | "EUR";
 
-export type Category = { id: string; name: string; order: number };
+/** skipKitchen: os produtos desta categoria (ex.: bebidas) não passam pela tela da cozinha. */
+export type Category = { id: string; name: string; order: number; skipKitchen?: boolean };
 
 /** Uma escolha dentro de um grupo (por exemplo "Bacon"). `price` é o que se soma ao preço do produto, em centavos (0 = sem custo). */
 export type Opcao = { id: string; name: string; price: number };
@@ -29,6 +30,8 @@ export type Product = {
   allergenNote?: string;
   /** "Mais pedidos": aparece em destaque no cardápio */
   featured?: boolean;
+  /** cozinha só deste produto: true = já está pronto (não passa), false = é feito na cozinha; em falta = como a categoria */
+  skipKitchen?: boolean;
 };
 
 export type Offer = {
@@ -54,7 +57,14 @@ export type Table = {
   calledAt?: number;
 };
 
-export type Session = { id: string; tableId: string; openedAt: number; closedAt?: number };
+/** Como o cliente pagou. Só registo: o pagamento é feito fora do sistema. */
+export type FormaPagamento = "mbway" | "multibanco" | "numerario" | "transferencia" | "pix" | "cartao";
+
+/** Parte da conta paga de uma forma; `valor` em centavos. */
+export type Parcela = { forma: FormaPagamento; valor: number };
+
+/** `pagamentos`: preenchido ao fechar; mais de uma parcela = conta dividida. */
+export type Session = { id: string; tableId: string; openedAt: number; closedAt?: number; pagamentos?: Parcela[] };
 
 export type Guest = {
   id: string;
@@ -81,6 +91,9 @@ export type OrderItem = {
   options?: ItemOpcao[];
 };
 
+/** Estado do pedido na cozinha (só conta quando a loja tem a tela da cozinha ligada). */
+export type KitchenStatus = "novo" | "preparo" | "pronto";
+
 export type Order = {
   id: string;
   sessionId: string;
@@ -90,7 +103,16 @@ export type Order = {
   status: OrderStatus;
   note: string;
   items: OrderItem[];
+  kitchen?: KitchenStatus; // em falta = "novo"
+  prepStartedAt?: number;
+  readyAt?: number;
+  /** nome de quem começou e de quem marcou pronto (só com código por pessoa) */
+  prepBy?: string;
+  readyBy?: string;
 };
+
+/** Tela da cozinha: opcional por loja. alertMin = minutos de espera a partir dos quais o pedido fica destacado. */
+export type KitchenConfig = { enabled: boolean; alertMin: number };
 
 /** Faixa de funcionamento, em "HH:MM". */
 export type Faixa = { start: string; end: string };
@@ -119,9 +141,12 @@ export type Perfil = {
   pickup?: { enabled: boolean; minMinutes: number; maxMinutes: number };
 };
 
+/** Venda rápida ao balcão: paga e levada na hora. `anuladaEm`: registada por engano. */
+export type Venda = { id: string; createdAt: number; items: OrderItem[]; pagamento?: FormaPagamento; anuladaEm?: number };
+
 export type DB = {
   version: number;
-  establishment: { name: string; currency?: Currency } & Perfil;
+  establishment: { name: string; currency?: Currency; kitchen?: KitchenConfig; balcao?: { enabled: boolean } } & Perfil;
   categories: Category[];
   products: Product[];
   offers: Offer[];
@@ -129,6 +154,7 @@ export type DB = {
   sessions: Session[];
   guests: Guest[];
   orders: Order[];
+  vendas?: Venda[];
 };
 
 export type TableState = "livre" | "ocupada" | "conta" | "chamou";

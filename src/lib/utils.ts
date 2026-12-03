@@ -1,4 +1,4 @@
-import type { Currency, DB, Offer, Order, OrderItem, Session, Table, TableState } from "./types";
+import type { Currency, DB, KitchenConfig, KitchenStatus, Offer, Order, OrderItem, Session, Table, TableState } from "./types";
 
 /** Moeda e idioma vêm da configuração da loja (padrão: Real, pt-BR). */
 let CUR: Currency = "BRL";
@@ -110,7 +110,7 @@ export function beep() {
 }
 
 /** Desenha a imagem num canvas com o lado maior limitado a `max` pixels. */
-function paraCanvas(file: File, max: number): Promise<HTMLCanvasElement> {
+function paraCanvas(file: Blob, max: number, fundo?: string): Promise<HTMLCanvasElement> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("Falha ao ler a imagem"));
@@ -122,7 +122,12 @@ function paraCanvas(file: File, max: number): Promise<HTMLCanvasElement> {
         const c = document.createElement("canvas");
         c.width = Math.round(img.width * k);
         c.height = Math.round(img.height * k);
-        c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+        const ctx = c.getContext("2d")!;
+        if (fundo) {
+          ctx.fillStyle = fundo; // o JPEG não tem transparência: sem isto, o fundo ficava preto
+          ctx.fillRect(0, 0, c.width, c.height);
+        }
+        ctx.drawImage(img, 0, 0, c.width, c.height);
         resolve(c);
       };
       img.src = reader.result as string;
@@ -132,13 +137,13 @@ function paraCanvas(file: File, max: number): Promise<HTMLCanvasElement> {
 }
 
 /** Reduz a foto enviada pelo dono antes de a guardar (PRD: imagens leves). Devolve uma data URL (modo local). */
-export async function compressImage(file: File, max = 640, tipo: "image/jpeg" | "image/png" = "image/jpeg"): Promise<string> {
-  return (await paraCanvas(file, max)).toDataURL(tipo, 0.75);
+export async function compressImage(file: Blob, max = 640, tipo: "image/jpeg" | "image/png" = "image/jpeg"): Promise<string> {
+  return (await paraCanvas(file, max, tipo === "image/jpeg" ? "#fff" : undefined)).toDataURL(tipo, 0.75);
 }
 
 /** O mesmo, mas devolve o ficheiro (JPEG por omissão; PNG mantém a transparência de um logótipo), pronto a enviar para o armazenamento. */
-export async function compressImageBlob(file: File, max = 640, tipo: "image/jpeg" | "image/png" = "image/jpeg"): Promise<Blob> {
-  const c = await paraCanvas(file, max);
+export async function compressImageBlob(file: Blob, max = 640, tipo: "image/jpeg" | "image/png" = "image/jpeg"): Promise<Blob> {
+  const c = await paraCanvas(file, max, tipo === "image/jpeg" ? "#fff" : undefined);
   return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("Falha ao preparar a imagem"))), tipo, 0.75));
 }
 
@@ -147,3 +152,39 @@ export const toMoneyInput = (c: number) => (c / 100).toFixed(2).replace(".", ","
 
 /** Pedidos antigos só tinham o estado do pedido inteiro. */
 export const itemDelivered = (o: Order, i: OrderItem) => i.delivered ?? o.status === "entregue";
+
+/* ---------- Cozinha ---------- */
+
+export const KITCHEN_ALERT_DEFAULT = 15;
+
+/** Configuração da tela da cozinha desta loja (desligada por defeito). */
+export const kitchenCfg = (db: DB): KitchenConfig => ({
+  enabled: db.establishment.kitchen?.enabled === true,
+  alertMin: db.establishment.kitchen?.alertMin ?? KITCHEN_ALERT_DEFAULT,
+});
+
+/** Pedidos sem estado de cozinha contam como "novo". */
+export const kitchenStatus = (o: Pick<Order, "kitchen">): KitchenStatus => o.kitchen ?? "novo";
+
+/**
+ * O item passa pela cozinha? Manda a marca do produto (ex.: coxinha já pronta) e, se não tiver, a da
+ * categoria (ex.: bebidas). Ofertas e produtos que já não existem passam (mesma regra que app_private.item_cozinha).
+ */
+export const itemToKitchen = (db: DB, i: { productId: string }) => {
+  if (i.productId.startsWith("offer:")) return true;
+  const p = db.products.find((x) => x.id === i.productId);
+  if (!p) return true;
+  const skip = p.skipKitchen ?? db.categories.find((x) => x.id === p.categoryId)?.skipKitchen;
+  return skip !== true;
+};
+
+/** O pedido tem algum item ativo que passa pela cozinha. */
+export const orderHasKitchen = (db: DB, o: Pick<Order, "items">) => o.items.some((i) => !i.cancelled && itemToKitchen(db, i));
+
+/** A cozinha está ligada e este pedido passa por ela. */
+export const inKitchen = (db: DB, o: Pick<Order, "items">) => kitchenCfg(db).enabled && orderHasKitchen(db, o);
+
+export const KITCHEN_LABEL: Record<KitchenStatus, string> = { novo: "Novo", preparo: "Em preparação", pronto: "Pronto" };
+
+/** Minutos inteiros desde `ts`. */
+export const minutesSince = (ts: number, now = Date.now()) => Math.max(0, Math.floor((now - ts) / 60000));
