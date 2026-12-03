@@ -126,7 +126,7 @@ A ordem em que vamos construir. Marcar `[x]` quando o passo estiver feito **e ve
 
 ---
 
-## Pedido: entrada na cozinha por código curto (2026-12-03, construído, por publicar)
+## Pedido: entrada na cozinha por código curto (2026-12-03, publicado)
 
 Pedido do Ricardo: em vez de e-mail e senha, cada pessoa da cozinha entra com um código curto e vê-se quem está de serviço. Exemplo: "está a Maria (2345); a Maria sai e entra o Paulo (2212)".
 
@@ -141,7 +141,7 @@ Os acessos de cozinha com e-mail e senha continuam a funcionar.
 
 ---
 
-## Pedido: venda ao balcão (2026-12-03, construído, por publicar)
+## Pedido: venda ao balcão (2026-12-03, publicado)
 
 Decisão do Ricardo: o balcão é para quem passa pouco tempo (uma imperial, tabaco). Não abre mesa, não precisa de cardápio no telemóvel, o funcionário atende e finaliza logo, e **nunca vai para a cozinha**. Quem quer algo da cozinha abre uma mesa.
 
@@ -155,7 +155,7 @@ Como ficou:
 
 ## Decisão: o sistema não processa pagamentos (2026-12-03)
 
-É um sistema de gestão. O garçom recebe o valor, marca a forma (MB Way, Multibanco, Numerário, Transferência) e fecha a mesa; no balcão é igual. Construído, por publicar, junto com a **Caixa do dia** no relatório. A conta de uma mesa pode ser dividida por várias formas (o balcão mantém um só toque).
+É um sistema de gestão. O garçom recebe o valor, marca a forma (MB Way, Multibanco, Numerário, Transferência) e fecha a mesa; no balcão é igual. Publicado em 2026-12-03, junto com a **Caixa do dia** no relatório. A conta de uma mesa pode ser dividida por várias formas (o balcão mantém um só toque).
 
 ## Roteiro
 
@@ -177,15 +177,15 @@ Tamanhos relativos: P pequeno, M médio, G grande. Documento detalhado (com fich
 - [x] 1.8 Lista de lojas no `/admin` com data da assinatura, dia do vencimento, próximo vencimento, valor e dias em atraso (preenchidos à mão até haver Stripe); filtros, destaque de quem vence em 7 dias; ficha da loja com contacto, notas e histórico (M). Feito, ver Registo de alterações.
 
 ### Fase 2 · Plano 1 (WhatsApp)
-- [ ] 2.1 Cabeçalho e faixa de estado (P)
-- [ ] 2.2 Navegação do cardápio (M)
-- [ ] 2.3 Folha do produto (M)
-- [ ] 2.4 Sacola (P)
-- [ ] 2.5 Checkout (M)
-- [ ] 2.6 Envio pelo WhatsApp (P)
+- [x] 2.1 Cabeçalho e faixa de estado (P): feito na branch `plano-1-whatsapp`, por publicar
+- [x] 2.2 Navegação do cardápio (M): feito na branch `plano-1-whatsapp`, por publicar
+- [x] 2.3 Folha do produto (M): feito na branch `plano-1-whatsapp`, por publicar
+- [x] 2.4 Sacola (P): feito na branch `plano-1-whatsapp`, por publicar
+- [x] 2.5 Checkout (M): feito na branch `plano-1-whatsapp`, por publicar
+- [x] 2.6 Envio pelo WhatsApp (P): feito na branch `plano-1-whatsapp`, por publicar
 - [ ] 2.7 Cupões (P)
 - [ ] 2.8 Estatísticas estimadas (M)
-- [ ] 2.9 Divulgar: link, QR e cartaz (P)
+- [x] 2.9 Divulgar: link, QR e cartaz (P): feito na branch `plano-1-whatsapp`, por publicar
 - [ ] 2.10 Pré-visualização ao partilhar e PWA (P)
 - [ ] 2.11 Rodapé e canal de vendas (P)
 - [ ] 2.12 Menu do dono no Plano 1 (P)
@@ -210,7 +210,7 @@ Tamanhos relativos: P pequeno, M médio, G grande. Documento detalhado (com fich
 - [x] 4.2 Fechar a mesa com a forma de pagamento (M): forma, divisão da conta e caixa do dia
 - [ ] 4.3 Opções no pedido à mesa (M): a escolha simples já foi feita no 1.5; falta a folha completa do produto (partilhada com o 2.3)
 - [ ] 4.4 Relatório unificado (P)
-- [x] 4.5 Tela de cozinha (M): junta ao trabalho novo e com código por pessoa (branch `juntar-cozinha`, por publicar)
+- [x] 4.5 Tela de cozinha (M): junta ao trabalho novo e com código por pessoa (publicado em 2026-12-03)
 - [ ] 4.6 Combo Delivery + Mesa (P)
 
 ### Fase 5 · Cadastro e cobrança da mensalidade
@@ -259,11 +259,20 @@ Regra: preço, plano e disponibilidade são sempre conferidos no servidor.
 
 Formato: data, o que mudou, onde, e se houve SQL.
 
-### 2026-12-03 · Venda rápida ao balcão (branch `juntar-cozinha`, **por publicar**)
+### 2026-12-03 · Plano 1, encomendas pelo WhatsApp (branch `plano-1-whatsapp`, **por publicar**)
+- **Cardápio** (`/l/<slug>` nas lojas só com WhatsApp; `/l/<slug>/pedir` em qualquer loja com o módulo): capa, logo, aberta ou fechada, morada, entrega e levantamento, pesquisa, categorias, ofertas, mais pedidos.
+- **Desenho:** igual ao modelo de referência https://pedido.appfood.pt (fonte Onest, faixa de estado em 4 colunas, destaque, filtros por categoria, carrossel de mais pedidos, folha do produto e saco numa só folha). A cor principal é a de cada loja. Ainda sem o campo de cupão (passo 2.7).
+- **Pedido:** produto com opções e observação, saco guardado no telemóvel, entrega ou recolha, dados do cliente, forma de pagamento (e troco), taxa e pedido mínimo.
+- **Envio:** mensagem pronta no WhatsApp da loja. O pedido **não é guardado** no sistema. Loja fechada, sem número ou produto esgotado não deixam enviar.
+- **Divulgar:** no Perfil da loja e em **Link e QR do cardápio**, o dono copia, abre ou partilha o endereço, baixa o QR e imprime um cartaz.
+- **SQL:** nenhum.
+- **Verificado:** 92 testes no navegador (modo local) e capturas em tamanho de telemóvel, comparadas com a referência.
+
+### 2026-12-03 · Venda rápida ao balcão (branch `juntar-cozinha`, publicado nesse dia)
 - Ecrã `/l/<slug>/garcom/balcao`, interruptor em Equipe e quadro no relatório. As vendas ficam em `vendas`, à parte dos pedidos das mesas. A marca "Cozinha" por produto mudou a função `item_cozinha` em `migracao-cozinha.sql` (já aplicada no `appfood-teste`).
 - Verificado: 84 testes no navegador (modo local). Falta experimentar ligado ao Supabase, com o login do Ricardo.
 
-### 2026-12-03 · Cozinha junta ao trabalho novo, com código por pessoa (branch `juntar-cozinha`, **por publicar**)
+### 2026-12-03 · Cozinha junta ao trabalho novo, com código por pessoa (branch `juntar-cozinha`, publicado nesse dia)
 - **Junção:** a tela da cozinha e o aviso de privacidade (PRs #8 e #9) juntos aos passos 1.1 a 1.5. A cozinha faz parte dos planos com mesas, vê as opções escolhidas (sem preços) e as fotos usam uma só implementação, com o botão "Mover fotos para o armazenamento".
 - **Código por pessoa:** o dono cria pessoas (nome e 4 números) em Equipe e autoriza o tablet; no tablet entra-se pelo código, com "Trocar de pessoa". Cada "pronto" fica com o nome; o dono vê os turnos. 5 erros fazem esperar 5 minutos; turno esquecido fecha ao fim de 16 horas.
 - **SQL:** `migracao-cozinha.sql` e `migracao-cozinha-codigo.sql` (substituem `cozinha.sql`, `cozinha-v2.sql` e `fotos-storage.sql`). O limite de ficheiro das fotos passou a 2 MB, como no site real.

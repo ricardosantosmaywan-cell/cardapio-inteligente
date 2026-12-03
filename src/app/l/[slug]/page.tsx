@@ -3,6 +3,7 @@ import Link from "next/link";
 import { resetDemo, useDB, useTick } from "@/lib/store";
 import { ClientOnly, Qr, mesaUrl } from "@/components/ui";
 import { useLoja } from "@/components/loja";
+import { CardapioDelivery } from "@/components/cardapio-delivery";
 import { REMOTE } from "@/lib/supabase";
 import { kitchenCfg, openSession, tableState } from "@/lib/utils";
 
@@ -49,7 +50,7 @@ function Entrada() {
 /** Modo local (sem Supabase): demo completa com os QR de todas as mesas. */
 function Demo() {
   const db = useDB();
-  const { base, slug } = useLoja();
+  const { base, slug, temModulo } = useLoja();
   useTick();
   return (
     <div className="hub-bg">
@@ -67,6 +68,13 @@ function Demo() {
         </header>
 
         <section className="grid two">
+          {temModulo("whatsapp") && (
+            <Link href={`${base}/pedir`} className="card stack" target="_blank">
+              <h2>🛵 Encomendas (cliente)</h2>
+              <p className="muted small">Cardápio com sacola; o pedido é enviado para o WhatsApp da loja.</p>
+              <span className="btn primary">Abrir cardápio de encomendas ↗</span>
+            </Link>
+          )}
           <Link href={`${base}/garcom`} className="card stack" target="_blank">
             <h2>🧑‍🍳 Garçom (tablet)</h2>
             <p className="muted small">Mesas, pedidos novos, esgotados, fechar mesa e renovar QR.</p>
@@ -123,6 +131,14 @@ function Demo() {
   );
 }
 
+/** Com encomendas no plano, o endereço da loja é o cardápio do cliente (na demo local fica o painel, com tudo). */
+function Raiz() {
+  const { modulos, temModulo } = useLoja();
+  if (modulos === null) return null;
+  if (temModulo("whatsapp") && (REMOTE || !temModulo("mesa"))) return <CardapioDelivery />;
+  return REMOTE ? <Entrada /> : <Demo />;
+}
+
 export default function Page() {
-  return <ClientOnly>{REMOTE ? <Entrada /> : <Demo />}</ClientOnly>;
+  return <ClientOnly><Raiz /></ClientOnly>;
 }

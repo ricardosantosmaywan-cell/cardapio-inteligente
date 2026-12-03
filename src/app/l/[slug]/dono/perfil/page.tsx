@@ -4,6 +4,7 @@ import { Camera } from "lucide-react";
 import { mutate, useDB, useTick } from "@/lib/store";
 import { Switch, useToast } from "@/components/ui";
 import { useLoja } from "@/components/loja";
+import { LinkCardapio } from "@/components/link-cardapio";
 import { apagarFoto, salvarFoto } from "@/lib/fotos";
 import { currencySymbol, money, parseMoney, toMoneyInput } from "@/lib/utils";
 import { estadoLoja, horariosPadrao, NOMES_DIA, ORDEM_SEMANA } from "@/lib/horario";
@@ -147,6 +148,8 @@ export default function PerfilDaLoja() {
       </div>
       <p className="muted small">Tudo o que preencher aqui aparece para os seus clientes: o logótipo, a cor, a morada, o horário e os tempos de entrega.</p>
       {err && <div className="alert bad" role="alert">{err}</div>}
+
+      {temModulo("whatsapp") && <LinkCardapio comAtalhoQr />}
 
       <section className="card stack" aria-label="Pré-visualização">
         <h2>Como o cliente vê</h2>

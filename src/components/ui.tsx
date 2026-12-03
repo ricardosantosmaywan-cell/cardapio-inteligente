@@ -99,12 +99,12 @@ export function useToast() {
   return { show: setMsg, node };
 }
 
-export function Qr({ value }: { value: string }) {
+export function Qr({ value, alt = "QR code da mesa" }: { value: string; alt?: string }) {
   const [src, setSrc] = useState("");
   useEffect(() => {
     QRCode.toDataURL(value, { margin: 1, width: 360, errorCorrectionLevel: "M" }).then(setSrc).catch(() => setSrc(""));
   }, [value]);
-  return <div className="qr">{src ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={src} alt="QR code da mesa" /> : <div style={{ width: 168, height: 168 }} />}</div>;
+  return <div className="qr">{src ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={src} alt={alt} /> : <div style={{ width: 168, height: 168 }} />}</div>;
 }
 
 export const mesaUrl = (slug: string, token: string) =>

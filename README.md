@@ -7,7 +7,8 @@ Next.js 14 + TypeScript + Supabase. Cardápio digital por mesa (cliente, garçom
 | Rota | Quem | O quê |
 |---|---|---|
 | `/admin` | Super administrador (Ricardo) | Cria, suspende e reativa lojas; cria o login do dono; nova senha temporária |
-| `/l/<slug>` | Todos | Entrada da loja (nome e acessos) |
+| `/l/<slug>` | Todos | Entrada da loja (nome e acessos); nas lojas com WhatsApp é o cardápio de encomendas |
+| `/l/<slug>/pedir` | Cliente | Encomendas pelo WhatsApp (se a loja tiver o módulo) |
 | `/l/<slug>/mesa/<token>` | Cliente (QR da mesa) | Cardápio e pedidos |
 | `/l/<slug>/garcom` | Garçom ou dono | Mesas, pedidos, produtos em falta |
 | `/l/<slug>/dono` | Dono | Produtos, categorias, ofertas, mesas e QR, relatório, equipe |
@@ -18,6 +19,10 @@ Next.js 14 + TypeScript + Supabase. Cardápio digital por mesa (cliente, garçom
 - Cada loja é uma linha de `app_state` (id = slug) + uma linha em `lojas`. Tudo isto é criado pela rota `/api/admin/lojas`, que usa a chave de serviço do Supabase (só no servidor).
 - Login real com Supabase Auth. Papéis em `membros` (dono, garçom, cozinha) e `super_admins`.
 - Moeda por loja (`establishment.currency`: BRL ou EUR). Sem Supabase configurado, a app corre em **modo local** (localStorage, loja `demo` com dados de exemplo).
+
+## Encomendas pelo WhatsApp (Plano 1)
+
+O desenho segue o modelo https://pedido.appfood.pt, com a cor de cada loja. O cliente escolhe os produtos, preenche entrega ou recolha e a forma de pagamento, e o pedido abre escrito no WhatsApp da loja; só chega quando o cliente carrega em enviar. O sistema não guarda o pedido nem cobra. O dono encontra o endereço no **Perfil da loja** e em **Link e QR do cardápio** (copiar, partilhar, QR e cartaz). Antes de receber pedidos, em **Painel do dono › Perfil**: número de WhatsApp, horário, e entrega e/ou levantamento (tempos, taxa, mínimo).
 
 ## Venda ao balcão
 
