@@ -17,6 +17,7 @@ import { contraste, corValida, linkWhatsapp, textoTempo } from "@/lib/perfil";
 import { useDB, useTick } from "@/lib/store";
 import type { DB, Offer, Product } from "@/lib/types";
 import { money, offerLive } from "@/lib/utils";
+import { LigacoesLegais } from "@/components/legal";
 import "./cardapio-delivery.css";
 
 const onest = Onest({ subsets: ["latin"], display: "swap" });
@@ -295,6 +296,7 @@ export function CardapioDelivery() {
       <footer className="rf-rodape">
         <p>{p.alergia}{est.currency === "EUR" && " Os alergénios indicados são os 14 de declaração obrigatória na UE."}</p>
         <p>Criado por <a href="https://ricardospereira.com" target="_blank" rel="noopener noreferrer">Ricardo Pereira</a></p>
+        <p><LigacoesLegais /></p>
         <p>Área da equipa: <Link href={`${base}/dono`}>dono</Link>{temModulo("mesa") && <> · <Link href={`${base}/garcom`}>garçom</Link></>}</p>
       </footer>
 
@@ -397,7 +399,7 @@ export function CardapioDelivery() {
 
               <div className="rf-pe">
                 {falha && <p className="rf-aviso" role="status">{falha}</p>}
-                <p className="rf-aceite">{p.aceitas(est.name)}</p>
+                <p className="rf-aceite">{p.aceitas(est.name)} <LigacoesLegais novaAba /></p>
                 {falha ? (
                   <button type="button" className="rf-enviar" disabled>Enviar pedido no WhatsApp</button>
                 ) : (

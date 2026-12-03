@@ -19,7 +19,7 @@ Registo vivo do projeto. Serve para sabermos, a qualquer momento, **o que existe
 - Tela da cozinha com código por pessoa; venda ao balcão (categoria "Balcão"); forma de pagamento, conta dividida e Caixa do dia (o sistema não processa pagamentos).
 - Migrações aplicadas no banco real, com cópia anterior no esquema `bkp_20261203`.
 - **Plano 1, passos 2.1 a 2.6 e 2.9** (pull request #18, 2026-12-03): cardápio de encomendas pelo WhatsApp, link, QR e cartaz. Sem SQL novo. Cópia anterior do banco real no esquema `bkp_20261203_plano1`.
-- As 3 lojas do site real estão só no plano Mesa: nada mudou para elas.
+- Administração com as lojas ao lado e Euro como moeda inicial em "Nova loja" (pull request #19). `hamburger-ze` está em euros, no plano WhatsApp; falta o WhatsApp português dela.
 
 ### O que falta
 
@@ -39,14 +39,14 @@ Registo vivo do projeto. Serve para sabermos, a qualquer momento, **o que existe
 **Depois**
 - [ ] Fase 3, Plano 2 (delivery completo): 3.1 a 3.11
 - [ ] Fase 4: 4.1, 4.3, 4.4 e 4.6
-- [ ] 1.6 privacidade e termos (o saco ainda não tem a ligação à política); 1.7 nova entrada da loja
+- [ ] 1.6 privacidade e termos (feito na branch `privacidade-termos`; falta publicar e rever o texto); 1.7 nova entrada da loja
 - [ ] 0.3b serviço de registo de erros
 - [ ] Fase 5 (cadastro e mensalidade com Stripe) e Fase 6 (lançamento)
 
 **Arrumações**
 - [ ] Vercel: `SUPABASE_SERVICE_ROLE_KEY` de Preview como **Secret**
 - [ ] Fechar o pull request #9 (o conteúdo já está publicado)
-- [ ] Apagar os esquemas `bkp_20261203`, `bkp_20261203_plano1` e `bkp_20261203_moeda` quando já não forem precisos (pedir OK)
+- [ ] Apagar os esquemas `bkp_20261203`, `bkp_20261203_plano1`, `bkp_20261203_moeda` e `bkp_20261203_admin` quando já não forem precisos (pedir OK)
 
 ### Como trabalhamos
 - "Sobe para teste" = commit e push da branch (pré-visualização). "Sobe para o site" = merge na `main`, só com confirmação. Ver [docs/AMBIENTES.md](docs/AMBIENTES.md).
@@ -302,11 +302,17 @@ Regra: preço, plano e disponibilidade são sempre conferidos no servidor.
 
 Formato: data, o que mudou, onde, e se houve SQL.
 
-### 2026-12-03 · Administração com as lojas ao lado (branch `euro-por-defeito`, **por publicar**)
+### 2026-12-03 · Passo 1.6: privacidade e termos (branch `privacidade-termos`, **por publicar**)
+- Páginas `/l/<slug>/privacidade` e `/l/<slug>/termos`, com ligações no rodapé do cardápio, no saco e na entrada da mesa; Livro de Reclamações nas lojas em euros; botão para apagar os dados do aparelho.
+- Perfil: campos novos (nome legal, NIF, e-mail de privacidade), opcionais e públicos. Sem SQL.
+- **Erro corrigido:** salvar o Perfil apagava as definições da cozinha e do balcão. Nenhuma loja real tinha perdido dados quando se verificou; até publicar, não salvar o Perfil de uma loja com cozinha ou balcão ligados.
+- **Falta:** confirmar o texto com alguém da área jurídica; os termos entre a plataforma e o lojista (contrato e tratamento de dados) ainda não existem; não há eliminação automática dos dados da mesa.
+
+### 2026-12-03 · Administração com as lojas ao lado (pull request #19, publicado nesse dia)
 - `/admin` redesenhado no modelo do painel da Vercel, com as cores do sistema: lista de lojas à esquerda (pesquisa, filtros e ordem) e, ao escolher uma, as informações ao centro (ações, plano, uso, assinatura, contacto, notas e histórico). Substitui a tabela e a janela "Ficha".
 - A loja escolhida fica no endereço (`/admin#loja`). No telemóvel aparece primeiro o resumo e a lista, depois só a loja escolhida. Sem SQL.
 
-### 2026-12-03 · Euro como escolha inicial em "Nova loja" (branch `euro-por-defeito`, **por publicar**)
+### 2026-12-03 · Euro como escolha inicial em "Nova loja" (pull request #19, publicado nesse dia)
 - No `/admin`, a moeda de uma loja nova vem em **Euro (€)**; o Real continua disponível. Sem SQL.
 
 ### 2026-12-03 · Portugal primeiro; `hamburger-ze` convertida para euro

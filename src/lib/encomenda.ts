@@ -35,7 +35,7 @@ export const palavras = (db: DB) =>
         faltaNome: "Indica o teu nome para continuar.", faltaTelefone: "Indica o teu telemóvel (9 dígitos).",
         faltaMorada: "Indica a morada de entrega.", faltaPagamento: "Escolhe como vais pagar.",
         retira: "Retira do saco o que já não está disponível.", vazio: "O teu saco está vazio.",
-        aceitas: (loja: string) => `Ao enviar, aceitas que ${loja} use o teu nome, telemóvel e morada só para tratar este pedido. O pagamento é feito diretamente à loja.`,
+        aceitas: (loja: string) => `Ao enviar, o teu nome, telemóvel e morada seguem pelo WhatsApp para ${loja}, só para tratar este pedido. O pagamento é feito diretamente à loja.`,
         enviado: "Abrimos o WhatsApp com o teu pedido escrito. O pedido só chega à loja quando carregares em enviar, e a loja confirma por lá.",
         carrega: "Falta carregar em enviar",
       }
@@ -49,7 +49,7 @@ export const palavras = (db: DB) =>
         faltaNome: "Informe seu nome para continuar.", faltaTelefone: "Informe seu celular com DDD.",
         faltaMorada: "Informe o endereço de entrega.", faltaPagamento: "Escolha como vai pagar.",
         retira: "Retire da sacola o que já não está disponível.", vazio: "Sua sacola está vazia.",
-        aceitas: (loja: string) => `Ao enviar, você aceita que ${loja} use seu nome, celular e endereço só para tratar este pedido. O pagamento é feito direto à loja.`,
+        aceitas: (loja: string) => `Ao enviar, seu nome, celular e endereço seguem pelo WhatsApp para ${loja}, só para tratar este pedido. O pagamento é feito direto à loja.`,
         enviado: "Abrimos o WhatsApp com seu pedido escrito. O pedido só chega à loja quando você tocar em enviar, e a loja confirma por lá.",
         carrega: "Falta tocar em enviar",
       };
