@@ -19,6 +19,7 @@ Registo vivo do projeto. Serve para sabermos, a qualquer momento, **o que existe
 - Tela da cozinha com código por pessoa; venda ao balcão (categoria "Balcão"); forma de pagamento, conta dividida e Caixa do dia (o sistema não processa pagamentos).
 - Migrações aplicadas no banco real, com cópia anterior no esquema `bkp_20261203`.
 - **Plano 1, passos 2.1 a 2.6 e 2.9** (pull request #18, 2026-12-03): cardápio de encomendas pelo WhatsApp, link, QR e cartaz. Sem SQL novo. Cópia anterior do banco real no esquema `bkp_20261203_plano1`.
+- Privacidade e termos por loja (pull request #20).
 - Administração com as lojas ao lado e Euro como moeda inicial em "Nova loja" (pull request #19). `hamburger-ze` está em euros, no plano WhatsApp; falta o WhatsApp português dela.
 
 ### O que falta
@@ -39,14 +40,14 @@ Registo vivo do projeto. Serve para sabermos, a qualquer momento, **o que existe
 **Depois**
 - [ ] Fase 3, Plano 2 (delivery completo): 3.1 a 3.11
 - [ ] Fase 4: 4.1, 4.3, 4.4 e 4.6
-- [ ] 1.6 privacidade e termos (feito na branch `privacidade-termos`; falta publicar e rever o texto); 1.7 nova entrada da loja
+- [ ] 1.6 privacidade e termos (publicado no pull request #20; falta rever o texto com apoio jurídico); 1.7 nova entrada da loja
 - [ ] 0.3b serviço de registo de erros
 - [ ] Fase 5 (cadastro e mensalidade com Stripe) e Fase 6 (lançamento)
 
 **Arrumações**
 - [ ] Vercel: `SUPABASE_SERVICE_ROLE_KEY` de Preview como **Secret**
 - [ ] Fechar o pull request #9 (o conteúdo já está publicado)
-- [ ] Apagar os esquemas `bkp_20261203`, `bkp_20261203_plano1`, `bkp_20261203_moeda` e `bkp_20261203_admin` quando já não forem precisos (pedir OK)
+- [ ] Apagar os esquemas `bkp_20261203`, `bkp_20261203_plano1`, `bkp_20261203_moeda`, `bkp_20261203_moeda_demo`, `bkp_20261203_admin` e `bkp_20261203_privacidade` quando já não forem precisos (pedir OK)
 
 ### Como trabalhamos
 - "Sobe para teste" = commit e push da branch (pré-visualização). "Sobe para o site" = merge na `main`, só com confirmação. Ver [docs/AMBIENTES.md](docs/AMBIENTES.md).
@@ -302,10 +303,10 @@ Regra: preço, plano e disponibilidade são sempre conferidos no servidor.
 
 Formato: data, o que mudou, onde, e se houve SQL.
 
-### 2026-12-03 · Passo 1.6: privacidade e termos (branch `privacidade-termos`, **por publicar**)
+### 2026-12-03 · Passo 1.6: privacidade e termos (pull request #20, publicado nesse dia)
 - Páginas `/l/<slug>/privacidade` e `/l/<slug>/termos`, com ligações no rodapé do cardápio, no saco e na entrada da mesa; Livro de Reclamações nas lojas em euros; botão para apagar os dados do aparelho.
 - Perfil: campos novos (nome legal, NIF, e-mail de privacidade), opcionais e públicos. Sem SQL.
-- **Erro corrigido:** salvar o Perfil apagava as definições da cozinha e do balcão. Nenhuma loja real tinha perdido dados quando se verificou; até publicar, não salvar o Perfil de uma loja com cozinha ou balcão ligados.
+- **Erro corrigido:** salvar o Perfil apagava as definições da cozinha e do balcão. Nenhuma loja real tinha perdido dados quando se verificou; publicado e verificado no site real.
 - **Falta:** confirmar o texto com alguém da área jurídica; os termos entre a plataforma e o lojista (contrato e tratamento de dados) ainda não existem; não há eliminação automática dos dados da mesa.
 
 ### 2026-12-03 · Administração com as lojas ao lado (pull request #19, publicado nesse dia)
@@ -318,6 +319,8 @@ Formato: data, o que mudou, onde, e se houve SQL.
 ### 2026-12-03 · Portugal primeiro; `hamburger-ze` convertida para euro
 - **Decisão:** o sistema atua agora em Portugal; o Brasil vem depois.
 - **Banco real:** `hamburger-ze` passou de BRL/BR para EUR/PT (`lojas` e `app_state`; a cópia pública sincronizou). Os valores não foram convertidos. Cópia anterior no esquema `bkp_20261203_moeda`.
+- **Banco real:** a demo `hamburgueria-do-ze` (agora no plano WhatsApp) também passou de BRL/BR para EUR/PT. Os valores não foram convertidos. Cópia anterior no esquema `bkp_20261203_moeda_demo`.
+- **Em teste, branch `admin-moeda`:** o `/admin` passa a mudar a moeda (e o país) de uma loja, sem converter valores; o texto do plano deixa de encostar à borda do cartão; o histórico atualiza-se logo depois de mudar plano, estado ou moeda. Sem SQL novo.
 - **Verificado:** o cardápio no site real mostra euros e textos de Portugal; os produtos e o resto dos dados ficaram iguais.
 - **Falta:** trocar o WhatsApp da loja, que ainda é um número do Brasil.
 
