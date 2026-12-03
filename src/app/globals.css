@@ -242,7 +242,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--brand); 
 .stepper span { min-width: 24px; text-align: center; font-weight: 700; }
 
 /* ---------- Celular do cliente ---------- */
-.phone { max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: 150px; position: relative; }
+.phone { width: 100%; max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: 150px; position: relative; }
 .phone-head {
   position: sticky; top: 0; z-index: 20;
   background: var(--surface); border-bottom: 1px solid var(--line);
@@ -621,3 +621,5 @@ table.data tbody tr:hover td { background: var(--surface-2); }
   .kds { grid-template-columns: 1fr; }
   .kcol { min-height: 0; }
 }
+
+.cartaz .qr img { width: 320px; height: 320px; }

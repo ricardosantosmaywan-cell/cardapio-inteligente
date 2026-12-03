@@ -8,7 +8,53 @@ Registo vivo do projeto. Serve para sabermos, a qualquer momento, **o que existe
 - Concluiu um passo? Marque `[x]` no [Roteiro](#roteiro).
 - Mexeu no banco? Guarde o SQL em `supabase/` e anote o nome do ficheiro na entrada.
 
-Última atualização: 2026-12-01
+Última atualização: 2026-12-03
+
+---
+
+## Onde estamos (2026-12-03): ler primeiro
+
+### Publicado no site real (`main`)
+- Fundações 1.1 a 1.5 e 1.8: planos e módulos, lista de lojas com assinatura, fotos, perfil, opções e alergénios, preço no servidor.
+- Tela da cozinha com código por pessoa; venda ao balcão (categoria "Balcão"); forma de pagamento, conta dividida e Caixa do dia (o sistema não processa pagamentos).
+- Migrações aplicadas no banco real, com cópia anterior no esquema `bkp_20261203`.
+
+### Na branch `plano-1-whatsapp` (no GitHub e na pré-visualização, **não publicado**)
+- Plano 1, passos 2.1 a 2.6: cardápio com o desenho de https://pedido.appfood.pt, produto, saco e envio pelo WhatsApp. Só aparece o que o dono preencheu.
+- Passo 2.9: link do cardápio no Perfil e página **Link e QR do cardápio** (QR e cartaz).
+- Sem SQL novo. 92 testes a passar (modo local). Ainda sem pull request.
+
+### O que falta
+
+**Antes de publicar o Plano 1**
+- [x] Testado na pré-visualização, no telemóvel (2026-12-03): oferta do dia; pedido com recolha e com entrega num WhatsApp verdadeiro (pedido mínimo e taxa); produto com opções e observação; "Fechar agora"; link e QR. A secção "Mais pedidos" não foi confirmada à parte.
+- [ ] Abrir o pull request, confirmar os testes e, com o OK do Ricardo, juntar à `main`.
+- [ ] Depois de publicar: escolher o plano de cada loja no `/admin` e preencher o perfil.
+
+**Resto do Plano 1**
+- [ ] 2.7 cupões (o modelo de referência tem o campo no saco)
+- [ ] 2.8 estatísticas estimadas
+- [ ] 2.10 pré-visualização ao partilhar e instalação no telemóvel (PWA)
+- [ ] 2.11 rodapé e canal de vendas ("Quero uma app igual a esta" é só da página de apresentação, não das lojas)
+- [ ] 2.12 menu do dono no Plano 1
+- [ ] Marco A: piloto com 3 lojas
+
+**Depois**
+- [ ] Fase 3, Plano 2 (delivery completo): 3.1 a 3.11
+- [ ] Fase 4: 4.1, 4.3, 4.4 e 4.6
+- [ ] 1.6 privacidade e termos (o saco ainda não tem a ligação à política); 1.7 nova entrada da loja
+- [ ] 0.3b serviço de registo de erros
+- [ ] Fase 5 (cadastro e mensalidade com Stripe) e Fase 6 (lançamento)
+
+**Arrumações**
+- [ ] Vercel: `SUPABASE_SERVICE_ROLE_KEY` de Preview como **Secret**
+- [ ] Fechar o pull request #9 (o conteúdo já está publicado)
+- [ ] Apagar o esquema `bkp_20261203` quando já não for preciso (pedir OK)
+
+### Como trabalhamos
+- "Sobe para teste" = commit e push da branch (pré-visualização). "Sobe para o site" = merge na `main`, só com confirmação. Ver [docs/AMBIENTES.md](docs/AMBIENTES.md).
+- O cardápio de delivery segue o modelo de referência; não inventar desenho novo.
+- Testes: libertar a porta 3000, apagar `.next-test`, `npx playwright test`, conferir que `tsconfig.json` não mudou, apagar `.next` e voltar a correr `npm run dev`.
 
 ---
 
@@ -101,10 +147,10 @@ Verificado em 2026-12-01, a partir do repositório clonado.
 A ordem em que vamos construir. Marcar `[x]` quando o passo estiver feito **e verificado**. Os números remetem ao [Roteiro](#roteiro).
 
 **Fase 0: antes de mexer no código**
-- [ ] 1. 0.1 Ambientes de teste e produção (Supabase e Vercel). Guia em [docs/AMBIENTES.md](docs/AMBIENTES.md)
+- [x] 1. 0.1 Ambientes de teste e produção (Supabase e Vercel). Guia em [docs/AMBIENTES.md](docs/AMBIENTES.md)
   - [x] 1a. Supabase de teste (`appfood-teste`): esquema aplicado, administrador e loja `maltafood` criados e verificados
-  - [ ] 1b. Vercel com pré-visualização por branch (precisa da conta e do repositório no GitHub)
-  - [ ] 1c. Supabase de produção (só quando houver a primeira loja real)
+  - [x] 1b. Vercel com pré-visualização por branch, ligada ao banco de teste (2026-12-03)
+  - [x] 1c. Banco de produção: o projeto `cardapio-tasca-do-largo`, já em uso
 - [x] 2. 0.2 Testes automáticos da mesa (6 testes a passar; CI no GitHub Actions por ativar ao enviar a branch)
 - [ ] 3. 0.3 Registo de erros: código pronto (3a, feito); falta ligar um serviço de erros (3b, precisa de conta)
   - [x] 3a. Captura de erros e ecrã de erro amigável
@@ -126,7 +172,7 @@ A ordem em que vamos construir. Marcar `[x]` quando o passo estiver feito **e ve
 
 ---
 
-## Pedido: entrada na cozinha por código curto (2026-12-03, construído, por publicar)
+## Pedido: entrada na cozinha por código curto (2026-12-03, publicado)
 
 Pedido do Ricardo: em vez de e-mail e senha, cada pessoa da cozinha entra com um código curto e vê-se quem está de serviço. Exemplo: "está a Maria (2345); a Maria sai e entra o Paulo (2212)".
 
@@ -141,7 +187,7 @@ Os acessos de cozinha com e-mail e senha continuam a funcionar.
 
 ---
 
-## Pedido: venda ao balcão (2026-12-03, construído, por publicar)
+## Pedido: venda ao balcão (2026-12-03, publicado)
 
 Decisão do Ricardo: o balcão é para quem passa pouco tempo (uma imperial, tabaco). Não abre mesa, não precisa de cardápio no telemóvel, o funcionário atende e finaliza logo, e **nunca vai para a cozinha**. Quem quer algo da cozinha abre uma mesa.
 
@@ -155,14 +201,14 @@ Como ficou:
 
 ## Decisão: o sistema não processa pagamentos (2026-12-03)
 
-É um sistema de gestão. O garçom recebe o valor, marca a forma (MB Way, Multibanco, Numerário, Transferência) e fecha a mesa; no balcão é igual. Construído, por publicar, junto com a **Caixa do dia** no relatório. A conta de uma mesa pode ser dividida por várias formas (o balcão mantém um só toque).
+É um sistema de gestão. O garçom recebe o valor, marca a forma (MB Way, Multibanco, Numerário, Transferência) e fecha a mesa; no balcão é igual. Publicado em 2026-12-03, junto com a **Caixa do dia** no relatório. A conta de uma mesa pode ser dividida por várias formas (o balcão mantém um só toque).
 
 ## Roteiro
 
 Tamanhos relativos: P pequeno, M médio, G grande. Documento detalhado (com ficheiros a mexer e critério de pronto): https://claude.ai/artifact/1pYbasqvxRaAEtQ2M9SUBG
 
 ### Fase 0 · Preparação
-- [ ] 0.1 Ambientes de teste e produção (Supabase e Vercel) (P): guia em `docs/AMBIENTES.md`, falta criar os projetos
+- [x] 0.1 Ambientes de teste e produção (Supabase e Vercel) (P): ver `docs/AMBIENTES.md`
 - [x] 0.2 Testes de fumaça da mesa com Playwright e CI (M)
 - [ ] 0.3 Registo de erros (P): captura e ecrã de erro feitos; falta ligar o serviço (Sentry)
 
@@ -177,15 +223,15 @@ Tamanhos relativos: P pequeno, M médio, G grande. Documento detalhado (com fich
 - [x] 1.8 Lista de lojas no `/admin` com data da assinatura, dia do vencimento, próximo vencimento, valor e dias em atraso (preenchidos à mão até haver Stripe); filtros, destaque de quem vence em 7 dias; ficha da loja com contacto, notas e histórico (M). Feito, ver Registo de alterações.
 
 ### Fase 2 · Plano 1 (WhatsApp)
-- [ ] 2.1 Cabeçalho e faixa de estado (P)
-- [ ] 2.2 Navegação do cardápio (M)
-- [ ] 2.3 Folha do produto (M)
-- [ ] 2.4 Sacola (P)
-- [ ] 2.5 Checkout (M)
-- [ ] 2.6 Envio pelo WhatsApp (P)
+- [x] 2.1 Cabeçalho e faixa de estado (P): feito na branch `plano-1-whatsapp`, por publicar
+- [x] 2.2 Navegação do cardápio (M): feito na branch `plano-1-whatsapp`, por publicar
+- [x] 2.3 Folha do produto (M): feito na branch `plano-1-whatsapp`, por publicar
+- [x] 2.4 Sacola (P): feito na branch `plano-1-whatsapp`, por publicar
+- [x] 2.5 Checkout (M): feito na branch `plano-1-whatsapp`, por publicar
+- [x] 2.6 Envio pelo WhatsApp (P): feito na branch `plano-1-whatsapp`, por publicar
 - [ ] 2.7 Cupões (P)
 - [ ] 2.8 Estatísticas estimadas (M)
-- [ ] 2.9 Divulgar: link, QR e cartaz (P)
+- [x] 2.9 Divulgar: link, QR e cartaz (P): feito na branch `plano-1-whatsapp`, por publicar
 - [ ] 2.10 Pré-visualização ao partilhar e PWA (P)
 - [ ] 2.11 Rodapé e canal de vendas (P)
 - [ ] 2.12 Menu do dono no Plano 1 (P)
@@ -210,7 +256,7 @@ Tamanhos relativos: P pequeno, M médio, G grande. Documento detalhado (com fich
 - [x] 4.2 Fechar a mesa com a forma de pagamento (M): forma, divisão da conta e caixa do dia
 - [ ] 4.3 Opções no pedido à mesa (M): a escolha simples já foi feita no 1.5; falta a folha completa do produto (partilhada com o 2.3)
 - [ ] 4.4 Relatório unificado (P)
-- [x] 4.5 Tela de cozinha (M): junta ao trabalho novo e com código por pessoa (branch `juntar-cozinha`, por publicar)
+- [x] 4.5 Tela de cozinha (M): junta ao trabalho novo e com código por pessoa (publicado em 2026-12-03)
 - [ ] 4.6 Combo Delivery + Mesa (P)
 
 ### Fase 5 · Cadastro e cobrança da mensalidade
@@ -259,11 +305,34 @@ Regra: preço, plano e disponibilidade são sempre conferidos no servidor.
 
 Formato: data, o que mudou, onde, e se houve SQL.
 
-### 2026-12-03 · Venda rápida ao balcão (branch `juntar-cozinha`, **por publicar**)
+### 2026-12-03 · Plano 1 testado no telemóvel
+- **Feito na pré-visualização:** oferta do dia, pedidos com recolha e com entrega, pedido mínimo e taxa, produto com opções e observação, "Fechar agora", link e QR. Não apareceu nenhum erro do sistema.
+- **Onde houve dúvidas** (melhorias a decidir, nada alterado no código):
+  - a oferta nova vem com o horário 12:00–15:00 e fica escondida fora dele;
+  - alterações no produto e no perfil só valem depois de salvar ("Fechar agora" incluído);
+  - um artigo antigo no saco, cujas opções mudaram, aparece como "Já não disponível";
+  - a morada de entrega é um campo livre e aceita um texto incompleto.
+
+### 2026-12-03 · Pré-visualização separada do banco real (0.1 fechado)
+- **Problema:** as pré-visualizações da Vercel usavam o banco **real**.
+- **Ação:** na Vercel, as variáveis passaram a ter valores separados para Production (real) e Preview (`appfood-teste`). Branch `plano-1-whatsapp` enviada ao GitHub e recompilada (commit vazio `06e2cc1`).
+- **Verificado:** a pré-visualização chama o Supabase de teste, a loja `maltafood` abre lá e no telemóvel. A `main` e o site real não mudaram.
+- **Falta:** a chave de serviço de Preview como **Secret**; experimentar um pedido real pelo WhatsApp. Ambientes e regras em [docs/AMBIENTES.md](docs/AMBIENTES.md).
+
+### 2026-12-03 · Plano 1, encomendas pelo WhatsApp (branch `plano-1-whatsapp`, **por publicar**)
+- **Cardápio** (`/l/<slug>` nas lojas só com WhatsApp; `/l/<slug>/pedir` em qualquer loja com o módulo): capa, logo, aberta ou fechada, morada, entrega e levantamento, pesquisa, categorias, ofertas, mais pedidos.
+- **Desenho:** igual ao modelo de referência https://pedido.appfood.pt (fonte Onest, faixa de estado em 4 colunas, destaque, filtros por categoria, carrossel de mais pedidos, folha do produto e saco numa só folha). A cor principal é a de cada loja. Ainda sem o campo de cupão (passo 2.7).
+- **Pedido:** produto com opções e observação, saco guardado no telemóvel, entrega ou recolha, dados do cliente, forma de pagamento (e troco), taxa e pedido mínimo.
+- **Envio:** mensagem pronta no WhatsApp da loja. O pedido **não é guardado** no sistema. Loja fechada, sem número ou produto esgotado não deixam enviar.
+- **Divulgar:** no Perfil da loja e em **Link e QR do cardápio**, o dono copia, abre ou partilha o endereço, baixa o QR e imprime um cartaz.
+- **SQL:** nenhum.
+- **Verificado:** 92 testes no navegador (modo local) e capturas em tamanho de telemóvel, comparadas com a referência.
+
+### 2026-12-03 · Venda rápida ao balcão (branch `juntar-cozinha`, publicado nesse dia)
 - Ecrã `/l/<slug>/garcom/balcao`, interruptor em Equipe e quadro no relatório. As vendas ficam em `vendas`, à parte dos pedidos das mesas. A marca "Cozinha" por produto mudou a função `item_cozinha` em `migracao-cozinha.sql` (já aplicada no `appfood-teste`).
 - Verificado: 84 testes no navegador (modo local). Falta experimentar ligado ao Supabase, com o login do Ricardo.
 
-### 2026-12-03 · Cozinha junta ao trabalho novo, com código por pessoa (branch `juntar-cozinha`, **por publicar**)
+### 2026-12-03 · Cozinha junta ao trabalho novo, com código por pessoa (branch `juntar-cozinha`, publicado nesse dia)
 - **Junção:** a tela da cozinha e o aviso de privacidade (PRs #8 e #9) juntos aos passos 1.1 a 1.5. A cozinha faz parte dos planos com mesas, vê as opções escolhidas (sem preços) e as fotos usam uma só implementação, com o botão "Mover fotos para o armazenamento".
 - **Código por pessoa:** o dono cria pessoas (nome e 4 números) em Equipe e autoriza o tablet; no tablet entra-se pelo código, com "Trocar de pessoa". Cada "pronto" fica com o nome; o dono vê os turnos. 5 erros fazem esperar 5 minutos; turno esquecido fecha ao fim de 16 horas.
 - **SQL:** `migracao-cozinha.sql` e `migracao-cozinha-codigo.sql` (substituem `cozinha.sql`, `cozinha-v2.sql` e `fotos-storage.sql`). O limite de ficheiro das fotos passou a 2 MB, como no site real.

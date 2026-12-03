@@ -130,7 +130,7 @@ export function ModuloIndisponivel({ modulo, publico = false }: { modulo: Modulo
       <h1 className="center">{publico ? "Indisponível" : "Fora do plano contratado"}</h1>
       <p className="muted center">
         {publico
-          ? "O cardápio por mesa não está ativo neste estabelecimento. Fale com a equipa."
+          ? `${modulo === "mesa" ? "O cardápio por mesa" : "As encomendas"} não ${modulo === "mesa" ? "está ativo" : "estão ativas"} neste estabelecimento. Fale com a equipa.`
           : `Esta área não está incluída no plano desta loja. Disponível no ${planoQueInclui(modulo)}.`}
       </p>
       <Link href={base} className="btn block">← Voltar</Link>
