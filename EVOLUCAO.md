@@ -23,6 +23,9 @@ Registo vivo do projeto. Serve para sabermos, a qualquer momento, **o que existe
 - Mudar a moeda de uma loja no `/admin` e acerto do cartão do plano (pull request #21, 2026-12-04). Sem SQL novo. Cópias anteriores do banco real nos esquemas `bkp_20261203_moeda_admin` e `bkp_20261204_moeda_admin`. Confirmado no site real em 2026-12-04: a demo `hamburgueria-do-ze` passou para Real, o histórico registou a mudança e um pedido pelo WhatsApp saiu em R$, com Pix e textos do Brasil. A demo ficou em Real.
 - Administração com as lojas ao lado e Euro como moeda inicial em "Nova loja" (pull request #19). `hamburger-ze` está em euros, no plano WhatsApp; falta o WhatsApp português dela.
 
+- **Por publicar:** branch `teste-gratis-30-dias`, em pré-visualização (30 dias grátis e preço sugerido em euros em "Nova loja"). Falta o Ricardo testar e confirmar "sobe para o site" (abrir pull request, cópia do banco real, `verificar` verde).
+- **Preços (Portugal):** WhatsApp 29,90 €, Delivery completo 39,90 € (por construir, não vender ainda), Mesa 49,90 €; 30 dias grátis. Brasil sem preço fixo por agora.
+
 ### O que falta
 
 **Depois de publicar o Plano 1**
