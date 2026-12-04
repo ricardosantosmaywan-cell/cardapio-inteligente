@@ -8,7 +8,7 @@ Registo vivo do projeto. Serve para sabermos, a qualquer momento, **o que existe
 - Concluiu um passo? Marque `[x]` no [Roteiro](#roteiro).
 - Mexeu no banco? Guarde o SQL em `supabase/` e anote o nome do ficheiro na entrada.
 
-Última atualização: 2026-12-03
+Última atualização: 2026-12-04
 
 ---
 
@@ -20,6 +20,7 @@ Registo vivo do projeto. Serve para sabermos, a qualquer momento, **o que existe
 - Migrações aplicadas no banco real, com cópia anterior no esquema `bkp_20261203`.
 - **Plano 1, passos 2.1 a 2.6 e 2.9** (pull request #18, 2026-12-03): cardápio de encomendas pelo WhatsApp, link, QR e cartaz. Sem SQL novo. Cópia anterior do banco real no esquema `bkp_20261203_plano1`.
 - Privacidade e termos por loja (pull request #20).
+- Mudar a moeda de uma loja no `/admin` e acerto do cartão do plano (pull request #21, 2026-12-04). Sem SQL novo. Cópias anteriores do banco real nos esquemas `bkp_20261203_moeda_admin` e `bkp_20261204_moeda_admin`. Confirmado no site real em 2026-12-04: a demo `hamburgueria-do-ze` passou para Real, o histórico registou a mudança e um pedido pelo WhatsApp saiu em R$, com Pix e textos do Brasil. A demo ficou em Real.
 - Administração com as lojas ao lado e Euro como moeda inicial em "Nova loja" (pull request #19). `hamburger-ze` está em euros, no plano WhatsApp; falta o WhatsApp português dela.
 
 ### O que falta
@@ -47,7 +48,7 @@ Registo vivo do projeto. Serve para sabermos, a qualquer momento, **o que existe
 **Arrumações**
 - [ ] Vercel: `SUPABASE_SERVICE_ROLE_KEY` de Preview como **Secret**
 - [ ] Fechar o pull request #9 (o conteúdo já está publicado)
-- [ ] Apagar os esquemas `bkp_20261203`, `bkp_20261203_plano1`, `bkp_20261203_moeda`, `bkp_20261203_moeda_demo`, `bkp_20261203_admin` e `bkp_20261203_privacidade` quando já não forem precisos (pedir OK)
+- [ ] Apagar os esquemas `bkp_20261203`, `bkp_20261203_plano1`, `bkp_20261203_moeda`, `bkp_20261203_moeda_demo`, `bkp_20261203_admin`, `bkp_20261203_privacidade`, `bkp_20261203_moeda_admin` e `bkp_20261204_moeda_admin` quando já não forem precisos (pedir OK)
 
 ### Como trabalhamos
 - "Sobe para teste" = commit e push da branch (pré-visualização). "Sobe para o site" = merge na `main`, só com confirmação. Ver [docs/AMBIENTES.md](docs/AMBIENTES.md).
@@ -320,7 +321,8 @@ Formato: data, o que mudou, onde, e se houve SQL.
 - **Decisão:** o sistema atua agora em Portugal; o Brasil vem depois.
 - **Banco real:** `hamburger-ze` passou de BRL/BR para EUR/PT (`lojas` e `app_state`; a cópia pública sincronizou). Os valores não foram convertidos. Cópia anterior no esquema `bkp_20261203_moeda`.
 - **Banco real:** a demo `hamburgueria-do-ze` (agora no plano WhatsApp) também passou de BRL/BR para EUR/PT. Os valores não foram convertidos. Cópia anterior no esquema `bkp_20261203_moeda_demo`.
-- **Em teste, branch `admin-moeda`:** o `/admin` passa a mudar a moeda (e o país) de uma loja, sem converter valores; o texto do plano deixa de encostar à borda do cartão; o histórico atualiza-se logo depois de mudar plano, estado ou moeda. Sem SQL novo.
+- **Publicado em 2026-12-04 (pull request #21):** o `/admin` passa a mudar a moeda (e o país) de uma loja, sem converter valores; o texto do plano deixa de encostar à borda do cartão; o histórico atualiza-se logo depois de mudar plano, estado ou moeda. Sem SQL novo.
+- **Em teste, branch `aviso-whatsapp-pais`:** o Perfil da loja avisa quando o WhatsApp guardado é de um país diferente do da moeda (os pedidos continuam a ir para ele até ser trocado). Sem SQL novo.
 - **Verificado:** o cardápio no site real mostra euros e textos de Portugal; os produtos e o resto dos dados ficaram iguais.
 - **Falta:** trocar o WhatsApp da loja, que ainda é um número do Brasil.
 

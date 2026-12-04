@@ -40,6 +40,12 @@ export function formataTelefone(digitos: string | undefined): string {
   return `+${digitos}`;
 }
 
+/** País de um número já guardado (com indicativo), ou null se não for de Portugal nem do Brasil. */
+export const paisDoTelefone = (digitos: string | undefined): Pais | null =>
+  digitos?.startsWith("351") && digitos.length === 12 ? "PT"
+    : digitos?.startsWith("55") && (digitos.length === 12 || digitos.length === 13) ? "BR"
+    : null;
+
 /** Ligação para abrir uma conversa. `texto` é opcional. */
 export const linkWhatsapp = (digitos: string, texto?: string) => `https://wa.me/${digitos}${texto ? `?text=${encodeURIComponent(texto)}` : ""}`;
 
