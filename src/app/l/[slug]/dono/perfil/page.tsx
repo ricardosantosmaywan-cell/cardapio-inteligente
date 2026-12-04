@@ -9,7 +9,7 @@ import { LinkCardapio } from "@/components/link-cardapio";
 import { apagarFoto, salvarFoto } from "@/lib/fotos";
 import { currencySymbol, money, parseMoney, toMoneyInput } from "@/lib/utils";
 import { estadoLoja, horariosPadrao, NOMES_DIA, ORDEM_SEMANA } from "@/lib/horario";
-import { corValida, formataTelefone, temaDaCor, textoTempo, validaPerfil, type Pais } from "@/lib/perfil";
+import { corValida, formataTelefone, paisDoTelefone, temaDaCor, textoTempo, validaPerfil, type Pais } from "@/lib/perfil";
 import type { DiaHorario, Perfil } from "@/lib/types";
 
 /** O formulário usa texto nos campos de número; só vira número ao guardar. */
@@ -145,6 +145,10 @@ export default function PerfilDaLoja() {
     setF((x) => ({ ...x, hours: x.hours.map((d, k) => (k === i ? { ...d, slots: d.slots.map((s, j) => (j === n ? { ...s, [campo]: v } : s)) } : d)) }));
   const copiarParaTodos = (i: number) => setF((x) => ({ ...x, hours: x.hours.map(() => structuredClone(x.hours[i])) }));
 
+  // depois de mudar a moeda da loja, o número guardado pode ter ficado do outro país
+  const paisNumero = paisDoTelefone(est.whatsapp);
+  const numeroDeOutroPais = comDelivery && paisNumero !== null && paisNumero !== pais;
+
   // pré-visualização: o que o cliente vê, com os valores do formulário
   const tema = corValida(f.color) ? temaDaCor(f.color) : null;
   const estado = estadoLoja({ currency: est.currency, hours: f.hoursOn ? f.hours : undefined, closedNow: f.closedNow });
@@ -160,6 +164,12 @@ export default function PerfilDaLoja() {
       </div>
       <p className="muted small">Tudo o que preencher aqui aparece para os seus clientes: o logótipo, a cor, a morada, o horário e os tempos de entrega.</p>
       {err && <div className="alert bad" role="alert">{err}</div>}
+      {numeroDeOutroPais && (
+        <div className="alert warn" role="status">
+          <b>O WhatsApp da loja ({formataTelefone(est.whatsapp)}) é {paisNumero === "BR" ? "do Brasil" : "de Portugal"}, mas a loja está {pais === "PT" ? "em Portugal" : "no Brasil"}.</b>{" "}
+          Os pedidos dos clientes continuam a ir para esse número. <a href="#perfil-whatsapp">Trocar o número</a> e salvar o perfil.
+        </div>
+      )}
 
       {temModulo("whatsapp") && <LinkCardapio comAtalhoQr />}
 

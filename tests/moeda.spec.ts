@@ -33,4 +33,20 @@ test("o administrador muda a moeda de uma loja sem converter os preços", async 
   await page.goto("/l/loja-moeda/dono/perfil");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page.getByLabel("NIF")).toBeVisible();
+  const aviso = page.getByText("Os pedidos dos clientes continuam a ir para esse número.");
+  await expect(aviso).toHaveCount(0); // sem número guardado não há nada a avisar
+
+  // um número do Brasil que ficou guardado numa loja em Portugal é avisado, e o aviso some ao trocar
+  await page.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem("cardapio-db-loja-moeda")!);
+    db.establishment.whatsapp = "5581912345678";
+    localStorage.setItem("cardapio-db-loja-moeda", JSON.stringify(db));
+  });
+  await page.reload();
+  await expect(aviso).toBeVisible();
+  await expect(page.getByText("é do Brasil, mas a loja está em Portugal")).toBeVisible();
+  await page.locator("#perfil-whatsapp").fill("912 345 678");
+  await page.getByRole("button", { name: "Salvar perfil" }).first().click();
+  await expect(page.getByText("Perfil salvo").first()).toBeVisible();
+  await expect(aviso).toHaveCount(0);
 });
