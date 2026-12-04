@@ -48,7 +48,7 @@ Registo vivo do projeto. Serve para sabermos, a qualquer momento, **o que existe
 **Arrumações**
 - [ ] Vercel: `SUPABASE_SERVICE_ROLE_KEY` de Preview como **Secret**
 - [ ] Fechar o pull request #9 (o conteúdo já está publicado)
-- [ ] Apagar os esquemas `bkp_20261203`, `bkp_20261203_plano1`, `bkp_20261203_moeda`, `bkp_20261203_moeda_demo`, `bkp_20261203_admin`, `bkp_20261203_privacidade`, `bkp_20261203_moeda_admin` e `bkp_20261204_moeda_admin` quando já não forem precisos (pedir OK)
+- [ ] Apagar os esquemas `bkp_20261203`, `bkp_20261203_plano1`, `bkp_20261203_moeda`, `bkp_20261203_moeda_demo`, `bkp_20261203_admin`, `bkp_20261203_privacidade`, `bkp_20261203_moeda_admin`, `bkp_20261204_moeda_admin` e `bkp_20261204_aviso` quando já não forem precisos (pedir OK)
 
 ### Como trabalhamos
 - "Sobe para teste" = commit e push da branch (pré-visualização). "Sobe para o site" = merge na `main`, só com confirmação. Ver [docs/AMBIENTES.md](docs/AMBIENTES.md).
@@ -125,17 +125,18 @@ Verificado em 2026-12-01, a partir do repositório clonado.
 | 2026-12-01 | Stripe como meio de pagamento da mensalidade (a confirmar métodos locais) | Assinaturas, portal do cliente e avisos automáticos prontos |
 | 2026-12-01 | Faixa de entrada do Plano 3: **5 mesas e 2 garçons** | Mesas são o limite principal de custo; 2 garçons cobre turnos e picos e custa quase nada (é só uma conta de login) |
 | 2026-12-01 | O dono assina e entra sozinho: criação automática da loja depois do pagamento (Fase 5). O `/admin` manual serve só para testes e lojas piloto | A pergunta de aprovação manual do Ricardo ficou em aberto, ver Pendências |
+| 2026-12-04 | Preços: **Plano 1 Delivery WhatsApp 29,90 €**, **Plano 2 Delivery completo 39,90 €**, **Plano 3 Pedido à mesa 49,90 €** (por mês, a confirmar; **só Portugal**, o Brasil fica sem preço fixo por agora). **30 dias grátis a partir da data de entrada** | Decisão do Ricardo |
 
 ## Pendências
 
 - Aprovação manual do Ricardo ao assinar, ou automático total? (recomendação: automático)
-- Faixas acima da entrada do Plano 3 (sugestão: 10 mesas e 4 garçons; 20 mesas e 8 garçons) e os preços.
+- Faixas acima da entrada do Plano 3 (sugestão: 10 mesas e 4 garçons; 20 mesas e 8 garçons) e os preços dessas faixas.
 - Mercado inicial: Portugal, Brasil ou os dois? (A referência é portuguesa; o código está preparado para o Brasil e aceita euro por loja.)
 - País da empresa ou conta que recebe no Stripe, e se Pix ou MB Way funcionam em assinatura recorrente.
 - Fatura ou nota legal da mensalidade (ver com o contabilista).
 - O Plano 3 inclui delivery, ou existe um combo 2+3?
 - Endereço curto sem `/l/` ou manter `/l/`?
-- Período de teste grátis (sugestão: 7 a 14 dias, só no Plano 1) e mensal versus anual.
+- Mensal versus anual; preço de um combo com Delivery e Mesa; faixas acima de 5 mesas e 2 garçons no Plano 3.
 - Domínio final.
 - Cadastro mínimo (nome, WhatsApp, horário) ou ficha completa de uma vez?
 
@@ -322,7 +323,8 @@ Formato: data, o que mudou, onde, e se houve SQL.
 - **Banco real:** `hamburger-ze` passou de BRL/BR para EUR/PT (`lojas` e `app_state`; a cópia pública sincronizou). Os valores não foram convertidos. Cópia anterior no esquema `bkp_20261203_moeda`.
 - **Banco real:** a demo `hamburgueria-do-ze` (agora no plano WhatsApp) também passou de BRL/BR para EUR/PT. Os valores não foram convertidos. Cópia anterior no esquema `bkp_20261203_moeda_demo`.
 - **Publicado em 2026-12-04 (pull request #21):** o `/admin` passa a mudar a moeda (e o país) de uma loja, sem converter valores; o texto do plano deixa de encostar à borda do cartão; o histórico atualiza-se logo depois de mudar plano, estado ou moeda. Sem SQL novo.
-- **Em teste, branch `aviso-whatsapp-pais`:** o Perfil da loja avisa quando o WhatsApp guardado é de um país diferente do da moeda (os pedidos continuam a ir para ele até ser trocado). Sem SQL novo.
+- **Publicado em 2026-12-04 (pull request #22):** o Perfil da loja avisa quando o WhatsApp guardado é de um país diferente do da moeda (os pedidos continuam a ir para ele até ser trocado). Sem SQL novo.
+- **Em teste, branch `teste-gratis-30-dias`:** em "Nova loja", o primeiro vencimento fica a 30 dias da entrada; em euros o valor vem sugerido por plano (preços de Portugal); em reais fica vazio, porque o preço do Brasil ainda não está decidido (o Ricardo quer sentir o mercado primeiro). Sem SQL novo.
 - **Verificado:** o cardápio no site real mostra euros e textos de Portugal; os produtos e o resto dos dados ficaram iguais.
 - **Falta:** trocar o WhatsApp da loja, que ainda é um número do Brasil.
 

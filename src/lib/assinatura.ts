@@ -10,6 +10,8 @@ export type Ciclo = "mensal" | "anual";
 export type Situacao = "sem" | "ok" | "breve" | "atraso";
 
 export const DIAS_AVISO = 7;
+/** Período grátis de uma loja nova: o primeiro vencimento é esta quantidade de dias depois da entrada. */
+export const DIAS_GRATIS = 30;
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -31,6 +33,9 @@ export function dataValida(s: unknown): s is string {
 
 /** Hoje, no relógio do computador, como `AAAA-MM-DD`. */
 export const hojeISO = (agora = new Date()) => `${agora.getFullYear()}-${pad(agora.getMonth() + 1)}-${pad(agora.getDate())}`;
+
+/** `AAAA-MM-DD` mais `n` dias. */
+export const somaDias = (iso: string, n: number) => new Date(utc(iso) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** Dias de `de` até `ate` (negativo se `ate` for anterior). */
 export const diasEntre = (de: string, ate: string) => Math.round((utc(ate) - utc(de)) / 86_400_000);

@@ -9,9 +9,9 @@ import {
   adicionarNotaLocal, createLocal, fichaLocal, listLocal, registarPagamentoLocal, setAssinaturaLocal, setAtivoLocal, setContactoLocal,
   setMoedaLocal, setPlanoLocal, usadasLocal, type EventoLoja, type NotaLoja,
 } from "@/lib/local-lojas";
-import { isPlanoId, PLANO_IDS, PLANOS, temModuloEm, type PlanoId } from "@/lib/planos";
+import { isPlanoId, PLANO_IDS, PLANOS, PRECO_SUGERIDO_EUR, temModuloEm, type PlanoId } from "@/lib/planos";
 import {
-  diasAtraso, diasEntre, formatData, formatValor, hojeISO, parseValor, proximoVencimento, situacao, textoVencimento, valorParaCampo,
+  DIAS_GRATIS, diasAtraso, diasEntre, formatData, formatValor, hojeISO, parseValor, proximoVencimento, situacao, somaDias, textoVencimento, valorParaCampo,
   type Ciclo, type EntradaAssinatura, type Situacao,
 } from "@/lib/assinatura";
 
@@ -157,26 +157,31 @@ function NovaLoja({ backend, onClose, onCriada }: { backend: Backend; onClose: (
   const [plano, setPlano] = useState<PlanoId>("mesa");
   const [mesas, setMesas] = useState("5");
   const [email, setEmail] = useState("");
-  const [ass, setAss] = useState<CamposAss>({ inicio: hoje, dia: "", vence: proximoVencimento(hoje, "mensal"), valor: "", ciclo: "mensal" });
+  const [ass, setAss] = useState<CamposAss>({ inicio: hoje, dia: "", vence: somaDias(hoje, DIAS_GRATIS), valor: "", ciclo: "mensal" });
   const [venceManual, setVenceManual] = useState(false);
+  const [valorManual, setValorManual] = useState<string | null>(null);
+  // o preço sugerido acompanha o plano, a moeda e o ciclo, até o administrador escrever o seu
+  const sugerido = moeda === "EUR" && ass.ciclo === "mensal" ? PRECO_SUGERIDO_EUR[plano] : undefined;
+  const valor = valorManual ?? (sugerido ? valorParaCampo(sugerido) : "");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
   const slugErr = /já existe/i.test(err);
   const comMesa = PLANOS[plano].modulos.includes("mesa");
 
-  // o próximo vencimento acompanha a data e o ciclo, até o administrador o editar à mão
+  // o primeiro vencimento fica no fim do período grátis, contado da entrada, até o administrador o editar à mão
   const mudaAss = (p: Partial<CamposAss>) =>
     setAss((a) => {
       const n = { ...a, ...p };
-      if (!venceManual && n.inicio && (p.inicio !== undefined || p.ciclo !== undefined)) n.vence = proximoVencimento(n.inicio, n.ciclo, n.dia ? Number(n.dia) : null);
+      if (!venceManual && p.inicio) n.vence = somaDias(p.inicio, DIAS_GRATIS);
       return n;
     });
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setErr("");
-    const entrada = paraEntrada(ass);
+    // no fim do período grátis, os pagamentos seguintes caem no dia desse primeiro vencimento, e não no da entrada
+    const entrada = paraEntrada({ ...ass, valor, dia: !venceManual && ass.vence ? String(Number(ass.vence.slice(8, 10))) : ass.dia });
     if (typeof entrada === "string") return setErr(entrada);
     setBusy(true);
     try {
@@ -243,15 +248,15 @@ function NovaLoja({ backend, onClose, onCriada }: { backend: Backend; onClose: (
           </div>
           <div className="row" style={{ alignItems: "flex-start" }}>
             <div className="field grow">
-              <label htmlFor="lv">Próximo vencimento</label>
+              <label htmlFor="lv">Primeiro vencimento</label>
               <input id="lv" className="input" type="date" value={ass.vence} onChange={(e) => { setVenceManual(true); setAss({ ...ass, vence: e.target.value }); }} />
             </div>
             <div className="field grow">
               <label htmlFor="lval">Valor ({moeda === "EUR" ? "€" : "R$"})</label>
-              <input id="lval" className="input" inputMode="decimal" placeholder="29,90" value={ass.valor} onChange={(e) => setAss({ ...ass, valor: e.target.value })} />
+              <input id="lval" className="input" inputMode="decimal" placeholder="29,90" value={valor} onChange={(e) => setValorManual(e.target.value)} />
             </div>
           </div>
-          <span className="hint">Até haver cobrança automática, estas datas são preenchidas à mão. Dá para mudar na ficha da loja.</span>
+          <span className="hint">Os primeiros {DIAS_GRATIS} dias são grátis, contados da data de entrada. {moeda === "EUR" ? "O valor é o sugerido para o plano; pode alterá-lo." : "No Brasil o valor fica por sua conta."} Dá para mudar na ficha da loja.</span>
         </fieldset>
 
         {backend.local ? (

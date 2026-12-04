@@ -91,3 +91,29 @@ test.describe("Datas e situação da assinatura (funções puras)", () => {
     expect(dataValida(hojeISO())).toBe(true);
   });
 });
+
+test("loja nova: 30 dias grátis e preço sugerido só em euros", async ({ page }) => {
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Nova loja" }).first().click();
+  await page.locator("#li").fill("2026-12-04");
+  await expect(page.locator("#lv")).toHaveValue("2027-01-03");
+  await expect(page.locator("#lval")).toHaveValue("49,90"); // plano Mesa
+  await page.locator("#lp").selectOption("whatsapp");
+  await expect(page.locator("#lval")).toHaveValue("29,90");
+  await page.locator("#lp").selectOption("delivery");
+  await expect(page.locator("#lval")).toHaveValue("39,90");
+  await page.locator("#lp").selectOption("completo");
+  await expect(page.locator("#lval")).toHaveValue("");
+  await page.locator("#lp").selectOption("whatsapp");
+  await page.locator("#lm").selectOption("BRL");
+  await expect(page.locator("#lval")).toHaveValue("");
+  await page.locator("#lm").selectOption("EUR");
+
+  await page.locator("#ln").fill("Loja Gratis");
+  await page.getByRole("button", { name: "Criar loja" }).click();
+  await page.getByRole("button", { name: "Concluir" }).click();
+  await page.getByRole("button", { name: "Abrir a ficha de Loja Gratis" }).click();
+  await expect(page.locator("#fv")).toHaveValue("2027-01-03");
+  await expect(page.locator("#fd")).toHaveValue("3");
+  await expect(page.locator("#fval")).toHaveValue("29,90");
+});
