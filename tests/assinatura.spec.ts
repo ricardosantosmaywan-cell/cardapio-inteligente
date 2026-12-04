@@ -92,7 +92,7 @@ test.describe("Datas e situação da assinatura (funções puras)", () => {
   });
 });
 
-test("loja nova: 30 dias grátis e preço sugerido só em euros", async ({ page }) => {
+test("loja nova: 30 dias grátis e preço sugerido em euros e em reais", async ({ page }) => {
   await page.goto("/admin");
   await page.getByRole("button", { name: "Nova loja" }).first().click();
   await page.locator("#li").fill("2026-12-04");
@@ -106,7 +106,14 @@ test("loja nova: 30 dias grátis e preço sugerido só em euros", async ({ page 
   await expect(page.locator("#lval")).toHaveValue("");
   await page.locator("#lp").selectOption("whatsapp");
   await page.locator("#lm").selectOption("BRL");
+  await expect(page.locator("#lval")).toHaveValue("97,00");
+  await page.locator("#lp").selectOption("delivery");
+  await expect(page.locator("#lval")).toHaveValue("149,00");
+  await page.locator("#lp").selectOption("mesa");
+  await expect(page.locator("#lval")).toHaveValue("199,00");
+  await page.locator("#lp").selectOption("completo");
   await expect(page.locator("#lval")).toHaveValue("");
+  await page.locator("#lp").selectOption("whatsapp");
   await page.locator("#lm").selectOption("EUR");
 
   await page.locator("#ln").fill("Loja Gratis");

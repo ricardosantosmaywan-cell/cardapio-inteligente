@@ -23,8 +23,8 @@ Registo vivo do projeto. Serve para sabermos, a qualquer momento, **o que existe
 - Mudar a moeda de uma loja no `/admin` e acerto do cartão do plano (pull request #21, 2026-12-04). Sem SQL novo. Cópias anteriores do banco real nos esquemas `bkp_20261203_moeda_admin` e `bkp_20261204_moeda_admin`. Confirmado no site real em 2026-12-04: a demo `hamburgueria-do-ze` passou para Real, o histórico registou a mudança e um pedido pelo WhatsApp saiu em R$, com Pix e textos do Brasil. A demo ficou em Real.
 - Administração com as lojas ao lado e Euro como moeda inicial em "Nova loja" (pull request #19). `hamburger-ze` está em euros, no plano WhatsApp; falta o WhatsApp português dela.
 
-- **Por publicar:** branch `teste-gratis-30-dias`, em pré-visualização (30 dias grátis e preço sugerido em euros em "Nova loja"). Falta o Ricardo testar e confirmar "sobe para o site" (abrir pull request, cópia do banco real, `verificar` verde).
-- **Preços (Portugal):** WhatsApp 29,90 €, Delivery completo 39,90 € (por construir, não vender ainda), Mesa 49,90 €; 30 dias grátis. Brasil sem preço fixo por agora.
+- **Por publicar:** branch `teste-gratis-30-dias`, em pré-visualização (30 dias grátis e preço sugerido em euros e em reais em "Nova loja"). Falta o Ricardo testar e confirmar "sobe para o site" (abrir pull request, cópia do banco real, `verificar` verde).
+- **Preços (Portugal):** WhatsApp 29,90 €, Delivery completo 39,90 € (por construir, não vender ainda), Mesa 49,90 €; 30 dias grátis. **Preços (Brasil):** WhatsApp R$ 97, Delivery completo R$ 149 (por construir), Mesa R$ 199.
 
 ### O que falta
 
@@ -129,6 +129,7 @@ Verificado em 2026-12-01, a partir do repositório clonado.
 | 2026-12-01 | Faixa de entrada do Plano 3: **5 mesas e 2 garçons** | Mesas são o limite principal de custo; 2 garçons cobre turnos e picos e custa quase nada (é só uma conta de login) |
 | 2026-12-01 | O dono assina e entra sozinho: criação automática da loja depois do pagamento (Fase 5). O `/admin` manual serve só para testes e lojas piloto | A pergunta de aprovação manual do Ricardo ficou em aberto, ver Pendências |
 | 2026-12-04 | Preços: **Plano 1 Delivery WhatsApp 29,90 €**, **Plano 2 Delivery completo 39,90 €**, **Plano 3 Pedido à mesa 49,90 €** (por mês, a confirmar; **só Portugal**, o Brasil fica sem preço fixo por agora). **30 dias grátis a partir da data de entrada** | Decisão do Ricardo |
+| 2026-12-04 | Preços no **Brasil**: **Delivery WhatsApp R$ 97**, **Delivery completo R$ 149**, **Pedido à mesa R$ 199** (por mês). Substitui o "Brasil sem preço fixo" | Decisão do Ricardo |
 
 ## Pendências
 
@@ -328,6 +329,8 @@ Formato: data, o que mudou, onde, e se houve SQL.
 - **Publicado em 2026-12-04 (pull request #21):** o `/admin` passa a mudar a moeda (e o país) de uma loja, sem converter valores; o texto do plano deixa de encostar à borda do cartão; o histórico atualiza-se logo depois de mudar plano, estado ou moeda. Sem SQL novo.
 - **Publicado em 2026-12-04 (pull request #22):** o Perfil da loja avisa quando o WhatsApp guardado é de um país diferente do da moeda (os pedidos continuam a ir para ele até ser trocado). Sem SQL novo.
 - **Em teste, branch `teste-gratis-30-dias`:** em "Nova loja", o primeiro vencimento fica a 30 dias da entrada; em euros o valor vem sugerido por plano (preços de Portugal); em reais fica vazio, porque o preço do Brasil ainda não está decidido (o Ricardo quer sentir o mercado primeiro). Sem SQL novo.
+- **Mais tarde no mesmo dia:** com os preços do Brasil decididos, o valor passa a vir sugerido também em reais (97, 149 e 199).
+- **Também na mesma branch:** botão "Dados a pedir ao cliente" no `/admin` ("Nova loja", "Loja criada" e ficha), com a lista ajustada ao plano e ao país e "Copiar lista"; documento [docs/DOCUMENTACAO-CLIENTE.md](docs/DOCUMENTACAO-CLIENTE.md).
 - **Verificado:** o cardápio no site real mostra euros e textos de Portugal; os produtos e o resto dos dados ficaram iguais.
 - **Falta:** trocar o WhatsApp da loja, que ainda é um número do Brasil.
 

@@ -5,11 +5,12 @@ import { getSupabase, REMOTE } from "@/lib/supabase";
 import { ArrowLeft, Check, Copy, ExternalLink, KeyRound, LayoutGrid, LogOut, Pause, Pencil, Play, Plus, Store, UserRound } from "lucide-react";
 import { ClientOnly, Copiavel, EmptyState, ErrorState, Modal, Skeleton, useToast } from "@/components/ui";
 import { BotaoSenha } from "@/components/senha";
+import { DadosCliente } from "@/components/dados-cliente";
 import {
   adicionarNotaLocal, createLocal, fichaLocal, listLocal, registarPagamentoLocal, setAssinaturaLocal, setAtivoLocal, setContactoLocal,
   setMoedaLocal, setPlanoLocal, usadasLocal, type EventoLoja, type NotaLoja,
 } from "@/lib/local-lojas";
-import { isPlanoId, PLANO_IDS, PLANOS, PRECO_SUGERIDO_EUR, temModuloEm, type PlanoId } from "@/lib/planos";
+import { isPlanoId, PLANO_IDS, PLANOS, PRECO_SUGERIDO, temModuloEm, type PlanoId } from "@/lib/planos";
 import {
   DIAS_GRATIS, diasAtraso, diasEntre, formatData, formatValor, hojeISO, parseValor, proximoVencimento, situacao, somaDias, textoVencimento, valorParaCampo,
   type Ciclo, type EntradaAssinatura, type Situacao,
@@ -23,7 +24,7 @@ type Loja = {
   assinatura_valor: number | null; assinatura_ciclo: Ciclo;
   contacto_nome: string | null; contacto_telefone: string | null;
 };
-type Criada = { slug: string; nome: string; senhaTemporaria?: string; donoJaExistia?: boolean; email?: string };
+type Criada = { slug: string; nome: string; senhaTemporaria?: string; donoJaExistia?: boolean; email?: string; plano: PlanoId; moeda: "BRL" | "EUR" };
 type Mudanca = { plano?: PlanoId; limiteMesas?: number; limiteGarcons?: number };
 type Ficha = { notas: NotaLoja[]; historico: EventoLoja[] };
 const NOME_MOEDA = { EUR: "Euro (€)", BRL: "Real (R$)" } as const;
@@ -148,7 +149,7 @@ function paraEntrada(c: CamposAss): EntradaAssinatura | string {
   return { inicio: c.inicio || null, dia, vence: c.vence || null, valor, ciclo: c.ciclo };
 }
 
-function NovaLoja({ backend, onClose, onCriada }: { backend: Backend; onClose: () => void; onCriada: (c: Criada) => void }) {
+function NovaLoja({ backend, onClose, onCriada, onCopiar }: { backend: Backend; onClose: () => void; onCriada: (c: Criada) => void; onCopiar: (t: string) => void }) {
   const hoje = hojeISO();
   const [nome, setNome] = useState("");
   const [slug, setSlug] = useState("");
@@ -161,7 +162,7 @@ function NovaLoja({ backend, onClose, onCriada }: { backend: Backend; onClose: (
   const [venceManual, setVenceManual] = useState(false);
   const [valorManual, setValorManual] = useState<string | null>(null);
   // o preço sugerido acompanha o plano, a moeda e o ciclo, até o administrador escrever o seu
-  const sugerido = moeda === "EUR" && ass.ciclo === "mensal" ? PRECO_SUGERIDO_EUR[plano] : undefined;
+  const sugerido = ass.ciclo === "mensal" ? PRECO_SUGERIDO[moeda][plano] : undefined;
   const valor = valorManual ?? (sugerido ? valorParaCampo(sugerido) : "");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -186,7 +187,7 @@ function NovaLoja({ backend, onClose, onCriada }: { backend: Backend; onClose: (
     setBusy(true);
     try {
       const r = await backend.criar({ nome, slug, moeda, mesas: Number(mesas), emailDono: email, plano, assinatura: entrada });
-      onCriada({ ...r, nome, email: email.trim() || undefined });
+      onCriada({ ...r, nome, email: email.trim() || undefined, plano, moeda });
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -253,10 +254,10 @@ function NovaLoja({ backend, onClose, onCriada }: { backend: Backend; onClose: (
             </div>
             <div className="field grow">
               <label htmlFor="lval">Valor ({moeda === "EUR" ? "€" : "R$"})</label>
-              <input id="lval" className="input" inputMode="decimal" placeholder="29,90" value={valor} onChange={(e) => setValorManual(e.target.value)} />
+              <input id="lval" className="input" inputMode="decimal" placeholder="Ex.: 100,00" value={valor} onChange={(e) => setValorManual(e.target.value)} />
             </div>
           </div>
-          <span className="hint">Os primeiros {DIAS_GRATIS} dias são grátis, contados da data de entrada. {moeda === "EUR" ? "O valor é o sugerido para o plano; pode alterá-lo." : "No Brasil o valor fica por sua conta."} Dá para mudar na ficha da loja.</span>
+          <span className="hint">Os primeiros {DIAS_GRATIS} dias são grátis, contados da data de entrada. {sugerido ? "O valor é o sugerido para o plano; pode alterá-lo." : "Escreva o valor combinado."} Dá para mudar na ficha da loja.</span>
         </fieldset>
 
         {backend.local ? (
@@ -268,6 +269,7 @@ function NovaLoja({ backend, onClose, onCriada }: { backend: Backend; onClose: (
             <span className="hint">Criamos o acesso do dono com uma senha temporária que aparece uma única vez.</span>
           </div>
         )}
+        <DadosCliente plano={plano} moeda={moeda} onCopiar={onCopiar} />
         <div className="row">
           <button type="button" className="btn grow" onClick={onClose}>Cancelar</button>
           <button className="btn primary grow" disabled={busy}>{busy ? "Criando…" : "Criar loja"}</button>
@@ -519,7 +521,7 @@ function FichaLoja({ loja, backend, hoje, onMudou }: { loja: Loja; backend: Back
             </div>
             <div className="field grow">
               <label htmlFor="fval">Valor ({loja.moeda === "EUR" ? "€" : "R$"})</label>
-              <input id="fval" className="input" inputMode="decimal" placeholder="29,90" value={ass.valor} onChange={(e) => setAss({ ...ass, valor: e.target.value })} disabled={demo} />
+              <input id="fval" className="input" inputMode="decimal" placeholder="Ex.: 100,00" value={ass.valor} onChange={(e) => setAss({ ...ass, valor: e.target.value })} disabled={demo} />
             </div>
           </div>
           <div className="row wrap">
@@ -849,6 +851,8 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
                   : <button className="btn sm" onClick={() => mudarEstado(loja, true)}><Play className="icon" size={15} aria-hidden="true" />Reativar</button>}
               </div>
 
+              <DadosCliente key={`${loja.slug}-dados`} plano={loja.plano} moeda={loja.moeda} onCopiar={copiar} />
+
               <dl className="adm-cartoes">
                 <div className="card">
                   <dt>Plano</dt>
@@ -892,6 +896,7 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
       {nova && (
         <NovaLoja
           backend={backend}
+          onCopiar={copiar}
           onClose={() => setNova(false)}
           onCriada={(c) => { setNova(false); setCriada(c); void carregar(); }}
         />
@@ -965,7 +970,8 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
               <div className="alert info small"><b>Sem dono ainda.</b> A loja foi criada sem e-mail de dono.</div>
             )}
           </div>
-          <p className="muted small">Próximo passo: abra o painel do dono e cadastre categorias e produtos.</p>
+          <p className="muted small">Próximo passo: peça os dados ao cliente e preencha o perfil, as categorias e os produtos no painel do dono.</p>
+          <DadosCliente plano={criada.plano} moeda={criada.moeda} onCopiar={copiar} />
           <div className="row">
             <Link className="btn grow" href={`/l/${criada.slug}/dono`} target="_blank">Painel do dono<ExternalLink className="icon" size={16} aria-hidden="true" /></Link>
             <button className="btn primary grow" onClick={() => setCriada(null)}>Concluir</button>
