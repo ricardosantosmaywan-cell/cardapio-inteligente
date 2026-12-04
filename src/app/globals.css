@@ -645,7 +645,7 @@ table.data tbody tr:hover td { background: var(--surface-2); }
 .adm-cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 0; }
 .adm-cartoes dt { font-size: 0.8125rem; font-weight: 700; color: var(--text-2); margin-bottom: 6px; }
 .adm-cartoes dd { margin: 0; font-weight: 600; }
-.btn.sm.adm-plano { min-height: 0; padding: 0; justify-content: flex-start; text-align: left; font-weight: 700; }
+.btn.sm.adm-plano { min-height: 0; max-width: 100%; padding: 0; justify-content: flex-start; text-align: left; white-space: normal; font-weight: 700; }
 .adm-numero { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
 .adm-main .row:has(> .field) { flex-wrap: wrap; }
 .adm-main .row > .field.grow { min-width: 180px; }

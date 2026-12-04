@@ -121,6 +121,20 @@ export function setPlanoLocal(slug: string, i: { plano?: PlanoId; limiteMesas?: 
   if (Object.keys(mudou).length) registarLocal(slug, "plano_ou_limites", mudou);
 }
 
+/** Moeda da loja (modo local). Os preços guardados ficam com os mesmos números. */
+export function setMoedaLocal(slug: string, moeda: "BRL" | "EUR") {
+  const antes = read().find((l) => l.slug === slug);
+  if (!antes || antes.moeda === moeda) return;
+  const chave = `cardapio-db-${slug}`;
+  const db = JSON.parse(localStorage.getItem(chave) || "null");
+  if (db?.establishment) {
+    db.establishment.currency = moeda;
+    localStorage.setItem(chave, JSON.stringify(db));
+  }
+  atualiza(slug, (l) => ({ ...l, moeda }));
+  registarLocal(slug, "moeda", { moeda: { de: antes.moeda, para: moeda } });
+}
+
 /** Datas, valor e ciclo da assinatura. Devolve os campos gravados. */
 export function setAssinaturaLocal(slug: string, entrada: EntradaAssinatura): DadosAssinatura {
   const v = validaAssinatura(entrada);

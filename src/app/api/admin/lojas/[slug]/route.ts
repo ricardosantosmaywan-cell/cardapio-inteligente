@@ -26,12 +26,13 @@ type Corpo = {
   limiteMesas?: number;
   limiteGarcons?: number;
   plano?: string;
+  moeda?: string;
   assinatura?: EntradaAssinatura;
   registarPagamento?: boolean;
   contacto?: { nome?: string | null; telefone?: string | null };
 };
 
-/** Altera a loja (estado, plano e limites, assinatura, contacto), regista pagamento ou redefine a senha do dono. */
+/** Altera a loja (estado, moeda, plano e limites, assinatura, contacto), regista pagamento ou redefine a senha do dono. */
 export const PATCH = (req: Request, ctx: Ctx) => seguro(() => alterar(req, ctx));
 async function alterar(req: Request, { params }: Ctx) {
   const auth = await requireSuperAdmin(req);
@@ -43,7 +44,7 @@ async function alterar(req: Request, { params }: Ctx) {
 
   const { data: atual, error: eAtual } = await sb
     .from("lojas")
-    .select("ativo,plano,limite_mesas,limite_garcons,assinatura_inicio,assinatura_dia,assinatura_vence,assinatura_valor,assinatura_ciclo,contacto_nome,contacto_telefone")
+    .select("ativo,moeda,plano,limite_mesas,limite_garcons,assinatura_inicio,assinatura_dia,assinatura_vence,assinatura_valor,assinatura_ciclo,contacto_nome,contacto_telefone")
     .eq("slug", slug)
     .maybeSingle();
   if (eAtual) return json({ erro: eAtual.message }, 500);
@@ -54,6 +55,30 @@ async function alterar(req: Request, { params }: Ctx) {
     if (error) return json({ erro: error.message }, 500);
     if (b.ativo !== atual.ativo) await hist(b.ativo ? "reativada" : "suspensa", {});
     return json({ ok: true });
+  }
+
+  // moeda (e com ela o país): os preços e valores guardados ficam com os mesmos números
+  if (b?.moeda !== undefined) {
+    if (b.moeda !== "EUR" && b.moeda !== "BRL") return json({ erro: "Moeda inválida." }, 400);
+    const { data: linha, error: eLer } = await sb.from("app_state").select("data,version").eq("id", slug).maybeSingle();
+    if (eLer) return json({ erro: eLer.message }, 500);
+    if (!linha) return json({ erro: "Loja não encontrada." }, 404);
+    const dados = structuredClone(linha.data) as { establishment: { currency?: string } };
+    if (dados.establishment.currency !== b.moeda) {
+      dados.establishment.currency = b.moeda;
+      // só grava se ninguém alterou a loja entretanto
+      const { data: gravado, error } = await sb
+        .from("app_state")
+        .update({ data: dados, version: linha.version + 1, updated_at: new Date().toISOString() })
+        .eq("id", slug)
+        .eq("version", linha.version)
+        .select("version");
+      if (error || !gravado?.length) return json({ erro: error?.message ?? "A loja foi alterada entretanto. Tente de novo." }, 409);
+    }
+    const { error } = await sb.from("lojas").update({ moeda: b.moeda, pais: b.moeda === "EUR" ? "PT" : "BR" }).eq("slug", slug);
+    if (error) return json({ erro: error.message }, 500);
+    if (b.moeda !== atual.moeda) await hist("moeda", { moeda: { de: atual.moeda, para: b.moeda } });
+    return json({ ok: true, moeda: b.moeda });
   }
 
   // plano e limites: mudar o plano troca os módulos da loja; os dados dela nunca são apagados

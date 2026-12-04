@@ -7,7 +7,7 @@ import { ClientOnly, Copiavel, EmptyState, ErrorState, Modal, Skeleton, useToast
 import { BotaoSenha } from "@/components/senha";
 import {
   adicionarNotaLocal, createLocal, fichaLocal, listLocal, registarPagamentoLocal, setAssinaturaLocal, setAtivoLocal, setContactoLocal,
-  setPlanoLocal, usadasLocal, type EventoLoja, type NotaLoja,
+  setMoedaLocal, setPlanoLocal, usadasLocal, type EventoLoja, type NotaLoja,
 } from "@/lib/local-lojas";
 import { isPlanoId, PLANO_IDS, PLANOS, temModuloEm, type PlanoId } from "@/lib/planos";
 import {
@@ -26,6 +26,7 @@ type Loja = {
 type Criada = { slug: string; nome: string; senhaTemporaria?: string; donoJaExistia?: boolean; email?: string };
 type Mudanca = { plano?: PlanoId; limiteMesas?: number; limiteGarcons?: number };
 type Ficha = { notas: NotaLoja[]; historico: EventoLoja[] };
+const NOME_MOEDA = { EUR: "Euro (€)", BRL: "Real (R$)" } as const;
 
 const slugify = (s: string) =>
   s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
@@ -53,6 +54,8 @@ type Backend = {
   alternar: (slug: string, ativo: boolean) => Promise<void>;
   /** plano e limites da loja (mudar o plano troca os módulos; nada é apagado) */
   alterarPlano: (slug: string, m: Mudanca) => Promise<void>;
+  /** muda a moeda e o país da loja; os números dos preços não são convertidos */
+  alterarMoeda: (slug: string, moeda: Loja["moeda"]) => Promise<void>;
   alterarAssinatura: (slug: string, e: EntradaAssinatura) => Promise<void>;
   /** pagamento recebido: o próximo vencimento avança um ciclo */
   registarPagamento: (slug: string) => Promise<void>;
@@ -70,6 +73,7 @@ const remoteBackend: Backend = {
   criar: (n) => api("/api/admin/lojas", "POST", n),
   alternar: async (slug, ativo) => void (await api(`/api/admin/lojas/${slug}`, "PATCH", { ativo })),
   alterarPlano: async (slug, m) => void (await api(`/api/admin/lojas/${slug}`, "PATCH", m)),
+  alterarMoeda: async (slug, moeda) => void (await api(`/api/admin/lojas/${slug}`, "PATCH", { moeda })),
   alterarAssinatura: async (slug, assinatura) => void (await api(`/api/admin/lojas/${slug}`, "PATCH", { assinatura })),
   registarPagamento: async (slug) => void (await api(`/api/admin/lojas/${slug}`, "PATCH", { registarPagamento: true })),
   alterarContacto: async (slug, contacto) => void (await api(`/api/admin/lojas/${slug}`, "PATCH", { contacto })),
@@ -93,6 +97,7 @@ const localBackend: Backend = {
     if (m.limiteGarcons !== undefined && (!Number.isFinite(m.limiteGarcons) || m.limiteGarcons < 0 || m.limiteGarcons > 200)) throw new Error("O limite de garçons deve estar entre 0 e 200.");
     if (slug !== "demo") setPlanoLocal(slug, m);
   },
+  alterarMoeda: async (slug, moeda) => void (slug !== "demo" && setMoedaLocal(slug, moeda)),
   alterarAssinatura: async (slug, e) => void (slug !== "demo" && setAssinaturaLocal(slug, e)),
   registarPagamento: async (slug) => void registarPagamentoLocal(slug),
   alterarContacto: async (slug, c) => setContactoLocal(slug, c),
@@ -329,6 +334,35 @@ function PlanoLimites({ loja, onClose, onSalvar }: { loja: Loja; onClose: () => 
   );
 }
 
+function MudarMoeda({ loja, onClose, onSalvar }: { loja: Loja; onClose: () => void; onSalvar: (m: Loja["moeda"]) => Promise<string | void> }) {
+  const nova: Loja["moeda"] = loja.moeda === "EUR" ? "BRL" : "EUR";
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal title={`Mudar para ${NOME_MOEDA[nova]}?`} onClose={onClose}>
+      <p>A loja <b>{loja.nome}</b> está em {NOME_MOEDA[loja.moeda]}. O país passa a ser {nova === "EUR" ? "Portugal" : "o Brasil"}.</p>
+      <div className="alert warn small"><b>Os valores não são convertidos.</b> Um preço de 25,00 continua a ser 25,00, agora em {nova === "EUR" ? "euros" : "reais"}. Isto inclui produtos, taxa de entrega, pedido mínimo, pedidos antigos e o valor da assinatura.</div>
+      <p className="small muted">Depois reveja os preços e confirme o número de WhatsApp no perfil da loja: tem de ser {nova === "EUR" ? "de Portugal" : "do Brasil"}.</p>
+      {err && <div className="alert bad" role="alert">{err}</div>}
+      <div className="row">
+        <button className="btn grow" onClick={onClose}>Cancelar</button>
+        <button
+          className="btn primary grow"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setErr("");
+            const r = await onSalvar(nova);
+            if (r) { setErr(r); setBusy(false); }
+          }}
+        >
+          {busy ? "Mudando…" : "Mudar moeda"}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 /* ---------------------------------------------------------------- situação da assinatura */
 
 const SIT_BADGE: Record<Situacao, string> = { sem: "", ok: "ok", breve: "warn", atraso: "bad" };
@@ -361,6 +395,7 @@ function descreveEvento(e: EventoLoja, moeda: string): string {
     case "fotos_migradas": return `Fotos migradas para o armazenamento: ${txt(d.migradas)}.`;
     case "contacto": return `Contacto atualizado (${((d.atualizado as string[]) ?? []).join(", ")}).`;
     case "pagamento": return `Pagamento registado. Vencimento: ${data(d.vence_de)} → ${data(d.vence_para)}.`;
+    case "moeda": return `Moeda: ${par("moeda", (v) => NOME_MOEDA[v as Loja["moeda"]] ?? txt(v))}`;
     case "plano_ou_limites": {
       const p = [
         d.plano ? `Plano: ${par("plano", (v) => PLANOS[v as PlanoId]?.nome ?? txt(v))}` : "",
@@ -419,7 +454,8 @@ function FichaLoja({ loja, backend, hoje, onMudou }: { loja: Loja; backend: Back
       setErroFicha((e as Error).message);
     }
   }, [backend, loja.slug]);
-  useEffect(() => void carregarFicha(), [carregarFicha]);
+  // moeda, plano, limites e estado mudam fora da ficha: o histórico volta a ser lido
+  useEffect(() => void carregarFicha(), [carregarFicha, loja.moeda, loja.plano, loja.limite_mesas, loja.limite_garcons, loja.ativo]);
 
   const executa = async (f: () => Promise<void>, ok: string) => {
     setBusy(true);
@@ -604,6 +640,7 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
   const [reset, setReset] = useState<{ nome: string; senha: string } | null>(null);
   const [suspender, setSuspender] = useState<Loja | null>(null);
   const [limite, setLimite] = useState<Loja | null>(null);
+  const [moedaDe, setMoedaDe] = useState<Loja | null>(null);
   const [escolhida, setEscolhida] = useState(lojaNoEndereco);
   const [fPlano, setFPlano] = useState<"todos" | PlanoId>("todos");
   const [fSit, setFSit] = useState<FiltroSit>("todas");
@@ -816,6 +853,14 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
                     </button>
                   </dd>
                 </div>
+                <div className="card">
+                  <dt>Moeda</dt>
+                  <dd>
+                    <button className="btn sm ghost adm-plano" onClick={() => setMoedaDe(loja)} aria-label={`Moeda de ${loja.nome}: ${NOME_MOEDA[loja.moeda]}. Alterar`} disabled={loja.slug === "demo"}>
+                      {NOME_MOEDA[loja.moeda]}{loja.slug !== "demo" && <Pencil className="icon" size={14} aria-hidden="true" />}
+                    </button>
+                  </dd>
+                </div>
                 {temModuloEm(loja.modulos, "mesa") && (
                   <div className="card">
                     <dt>Uso</dt>
@@ -856,6 +901,23 @@ function Painel({ email, onSair, backend }: { email: string; onSair?: () => void
               await backend.alterarPlano(limite.slug, m);
               setLimite(null);
               toast.show("Plano e limites atualizados");
+              await carregar();
+            } catch (e) {
+              return (e as Error).message;
+            }
+          }}
+        />
+      )}
+
+      {moedaDe && (
+        <MudarMoeda
+          loja={moedaDe}
+          onClose={() => setMoedaDe(null)}
+          onSalvar={async (m) => {
+            try {
+              await backend.alterarMoeda(moedaDe.slug, m);
+              setMoedaDe(null);
+              toast.show("Moeda alterada");
               await carregar();
             } catch (e) {
               return (e as Error).message;
