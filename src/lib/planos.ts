@@ -33,3 +33,12 @@ export const temModuloEm = (modulos: readonly string[] | null | undefined, m: Mo
 
 /** Nome do plano mais simples que inclui o módulo, para a mensagem "disponível no plano X". */
 export const planoQueInclui = (m: Modulo): string => (Object.values(PLANOS).find((p) => p.modulos.includes(m) && p.id !== "completo") ?? PLANOS.completo).nome;
+
+/**
+ * Mensalidade sugerida por moeda, em cêntimos (decidida em 2026-12-04). Só preenche o formulário, que se pode alterar.
+ * O combo "completo" não tem preço.
+ */
+export const PRECO_SUGERIDO: Record<"EUR" | "BRL", Partial<Record<PlanoId, number>>> = {
+  EUR: { whatsapp: 2990, delivery: 3990, mesa: 4990 },
+  BRL: { whatsapp: 9700, delivery: 14900, mesa: 19900 },
+};

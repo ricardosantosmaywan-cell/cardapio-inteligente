@@ -87,7 +87,8 @@ test.describe("Lista de lojas com a assinatura (modo local)", () => {
     await expect(ficha.locator("#fv")).toHaveValue(em(-5));
 
     // registar pagamento: pede confirmação e avança um mês mantendo o dia
-    const esperado = proximoVencimento(em(-5), "mensal", Number(em(-35).slice(8, 10)));
+    // o vencimento (entrada + 30 dias grátis) passa a ser o dia de cobrança
+    const esperado = proximoVencimento(em(-5), "mensal", Number(em(-5).slice(8, 10)));
     await ficha.getByRole("button", { name: "Registar pagamento" }).click();
     await expect(ficha.getByText(formatData(esperado, "EUR"), { exact: false }).first()).toBeVisible();
     await ficha.getByRole("button", { name: "Confirmar" }).click();
