@@ -19,6 +19,7 @@ import type { DB, Offer, Product } from "@/lib/types";
 import { money, offerLive } from "@/lib/utils";
 import { LigacoesLegais } from "@/components/legal";
 import "./cardapio-delivery.css";
+import "./cardapio-glass.css";
 
 const onest = Onest({ subsets: ["latin"], display: "swap" });
 
