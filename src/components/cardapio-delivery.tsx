@@ -99,19 +99,14 @@ function Cabecalho({ db }: { db: DB }) {
   );
 }
 
-/** Imagem de destaque: a capa da loja, com a primeira oferta a decorrer por cima. */
-function Destaque({ db, oferta }: { db: DB; oferta?: Offer }) {
-  const imagem = db.establishment.cover ?? oferta?.photo;
-  if (!imagem && !oferta) return null;
+/** Imagem de destaque: só a capa da loja. As ofertas aparecem apenas no cartão da secção "Ofertas". */
+function Destaque({ db }: { db: DB }) {
+  const imagem = db.establishment.cover;
+  if (!imagem) return null;
   return (
     <div className="rf-destaque">
-      {imagem && /* eslint-disable-next-line @next/next/no-img-element */ <img src={imagem} alt="" />}
-      {oferta && (
-        <>
-          <div className="veu" aria-hidden="true" />
-          <div className="texto" aria-hidden="true"><b>{oferta.title}</b>{oferta.tag && <span>{oferta.tag}</span>}</div>
-        </>
-      )}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={imagem} alt="" />
     </div>
   );
 }
@@ -219,7 +214,7 @@ export function CardapioDelivery() {
     <main className={`rf ${onest.className}`} style={{ "--rf-tinta": tinta } as CSSProperties}>
       <Cabecalho db={db} />
       {!aberta && <p className="rf-fechada">{estadoLoja(est).texto}. {est.currency === "EUR" ? "Podes" : "Você pode"} ver o menu; o envio abre quando a loja abrir.</p>}
-      <Destaque db={db} oferta={ofertas[0]} />
+      <Destaque db={db} />
 
       {doMenu.length > 0 && (
         <label className="rf-pesquisa">
