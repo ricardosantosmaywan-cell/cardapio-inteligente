@@ -1,0 +1,129 @@
+/* Cardápio de encomendas — camada "Liquid Glass".
+   Fundo escuro quente com brilhos na cor da loja (--brand) e superfícies de vidro translúcido com desfoque.
+   Só afeta o cardápio público (.rf). Para voltar ao visual claro, basta retirar o import deste ficheiro. */
+
+body:has(.rf) { background: #0d0a08; }
+
+.rf {
+  --g-vidro: rgba(255, 255, 255, .075);
+  --g-vidro-forte: rgba(255, 255, 255, .13);
+  --g-borda: rgba(255, 255, 255, .14);
+  --g-brilho: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -1px 0 rgba(255, 255, 255, .04);
+  --g-sombra: 0 10px 30px rgba(0, 0, 0, .35);
+  --g-blur: blur(22px) saturate(170%);
+  --rf-escuro: #fff;
+  --rf-texto2: rgba(255, 255, 255, .62);
+  --rf-linha: rgba(255, 255, 255, .14);
+  --rf-creme: rgba(255, 255, 255, .08);
+  --rf-fundo: transparent;
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  color: #fff;
+}
+
+/* fundo: brilhos desfocados que dão cor ao vidro */
+.rf::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60% 40% at 15% 8%, color-mix(in srgb, var(--brand) 55%, transparent), transparent 70%),
+    radial-gradient(55% 35% at 95% 35%, rgba(255, 140, 40, .28), transparent 70%),
+    radial-gradient(70% 45% at 30% 85%, color-mix(in srgb, var(--brand) 30%, transparent), transparent 70%),
+    linear-gradient(180deg, #1a120d 0%, #0d0a08 60%, #120c09 100%);
+  filter: saturate(115%);
+}
+
+/* receita do vidro, partilhada pelas superfícies */
+.rf-estado, .rf-pesquisa, .rf-chips button, .rf-cartao, .rf-oferta, .rf-item, .rf .rf-mais:not(.cor),
+.rf-contador, .rf .rf-fechar, .rf-grupo, .rf .rf-pilula, .rf .rf-obs textarea, .rf .rf-campo,
+.rf-no-saco, .rf-modos, .rf-contas, .rf .rf-barra button, .rf .rf-botao.claro, .rf-zap .bola, .rf-logo {
+  background: var(--g-vidro);
+  border: 1px solid var(--g-borda);
+  box-shadow: var(--g-brilho), var(--g-sombra);
+  -webkit-backdrop-filter: var(--g-blur);
+  backdrop-filter: var(--g-blur);
+  color: #fff;
+}
+
+/* cabeçalho */
+.rf-logo { color: #fff; background: linear-gradient(160deg, color-mix(in srgb, var(--brand) 80%, #fff), var(--brand)); }
+.rf-zap .legenda { color: rgba(255, 255, 255, .75); }
+.rf-estado > div + div { border-left-color: rgba(255, 255, 255, .12); }
+.rf .rf-fechada { background: rgba(255, 140, 40, .14); border: 1px solid rgba(255, 170, 90, .3); color: #ffd9b8; }
+.rf-destaque { border: 1px solid var(--g-borda); box-shadow: var(--g-brilho), var(--g-sombra); }
+
+/* pesquisa e categorias */
+.rf-pesquisa { color: rgba(255, 255, 255, .6); }
+.rf-pesquisa:focus-within { box-shadow: var(--g-brilho), 0 0 0 2px color-mix(in srgb, var(--brand) 70%, transparent); }
+.rf .rf-pesquisa input { color: #fff; }
+.rf .rf-pesquisa input::placeholder { color: rgba(255, 255, 255, .5); }
+.rf-chips {
+  background: linear-gradient(180deg, rgba(13, 10, 8, .55), rgba(13, 10, 8, 0));
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+.rf-chips button { box-shadow: var(--g-brilho); }
+.rf .rf-chips button.on {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 92%, #fff), var(--brand));
+  border-color: color-mix(in srgb, var(--brand) 60%, #fff);
+  color: var(--rf-tinta);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 6px 18px color-mix(in srgb, var(--brand) 45%, transparent);
+}
+
+/* cartões e lista */
+.rf-img { background: rgba(255, 255, 255, .06); }
+.rf-cartao, .rf-oferta { border-radius: 22px; }
+.rf-lista { display: flex; flex-direction: column; gap: 10px; }
+.rf-item { padding: 10px 12px 10px 10px; border-radius: 22px; }
+.rf-item .rf-img { width: 84px; height: 84px; }
+.rf-oferta .precos s { color: rgba(255, 255, 255, .5); }
+.rf-selo { background: rgba(255, 255, 255, .12); color: rgba(255, 255, 255, .85); }
+
+/* botões na cor da loja: brilho de vidro por cima */
+.rf .rf-botao:not(.claro), .rf .rf-mais.cor, .rf-pilha, .rf-barra .v, .rf .rf-enviar, .rf-oferta-foto .poupa {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 85%, #fff), var(--brand) 55%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 8px 22px color-mix(in srgb, var(--brand) 40%, transparent);
+}
+.rf .rf-enviar:disabled { background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .45); box-shadow: none; }
+
+/* rodapé */
+.rf-rodape { color: rgba(255, 255, 255, .45); }
+
+/* barra do saco: cápsula de vidro a flutuar */
+.rf-barra { background: linear-gradient(180deg, rgba(13, 10, 8, 0), rgba(13, 10, 8, .6) 55%); }
+.rf .rf-barra button { background: rgba(30, 22, 18, .55); }
+.rf-barra .n { color: rgba(255, 255, 255, .7); }
+
+/* folhas (produto e saco) */
+.rf-fundo { background: rgba(0, 0, 0, .35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.rf-folha {
+  background: rgba(28, 20, 16, .62);
+  border: 1px solid var(--g-borda); border-bottom: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 -20px 60px rgba(0, 0, 0, .5);
+  -webkit-backdrop-filter: blur(34px) saturate(180%); backdrop-filter: blur(34px) saturate(180%);
+}
+.rf .rf-foto-grande .rf-fechar { background: rgba(0, 0, 0, .28); }
+.rf-foto-grande { background: rgba(255, 255, 255, .05); }
+.rf-sobre { color: color-mix(in srgb, var(--brand) 55%, #fff); }
+.rf .rf-desc-grande, .rf .rf-alerg, .rf-pilula .extra, .rf-contas div, .rf .rf-enviado p { color: rgba(255, 255, 255, .7); }
+.rf .rf-pilula.on {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 85%, #fff), var(--brand));
+  border-color: transparent; color: var(--rf-tinta);
+}
+.rf-pilula.on .extra { color: rgba(255, 255, 255, .85); }
+.rf .rf-obs textarea:focus, .rf .rf-campo:focus { border-color: color-mix(in srgb, var(--brand) 70%, #fff); }
+.rf .rf-campo::placeholder, .rf .rf-obs textarea::placeholder { color: rgba(255, 255, 255, .45); }
+.rf-pe, .rf-saco-topo {
+  background: rgba(28, 20, 16, .85);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+}
+.rf-pe { box-shadow: 0 -1px 0 rgba(255, 255, 255, .1); }
+.rf .rf-modos button { color: rgba(255, 255, 255, .6); }
+.rf .rf-modos button.on { background: rgba(255, 255, 255, .16); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+.rf-contas .total { border-top-color: rgba(255, 255, 255, .12); color: #fff; }
+.rf .rf-aviso { color: color-mix(in srgb, var(--brand) 50%, #fff); }
+
+/* sem suporte a desfoque: vidro mais opaco para manter a leitura */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .rf { --g-vidro: rgba(40, 30, 25, .92); }
+  .rf-folha { background: rgba(28, 20, 16, .97); }
+}
